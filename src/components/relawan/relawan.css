@@ -1,0 +1,68 @@
+.relawan-grid { display: grid; grid-template-columns: 1fr 502px; gap: 20px; align-items: start; }
+.relawan-grid__side { display: flex; flex-direction: column; gap: 16px; }
+
+/* board */
+.board { padding: 20px; min-height: 588px; }
+.board__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 18px; }
+.board__head h2 { font-size: 26px; margin-top: 8px; }
+.btn--add { display: inline-flex; align-items: center; gap: 8px; padding: 13px 30px; }
+
+.shelter-chips { list-style: none; margin: 0 0 14px; padding: 0; display: flex; gap: 14px; flex-wrap: wrap; }
+.shelter-chip {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-width: 238px;
+  background: #f3f6f3; border: 1px solid var(--line); border-radius: 10px;
+  font-size: 15px; font-weight: 600; color: var(--green-700);
+}
+.shelter-chip__name { color: var(--green-900); flex: 1; }
+
+/* kartu penerima evakuasi */
+.evacuees { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.evacuee {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+}
+.evacuee.is-done { opacity: .55; }
+.evacuee__top { display: flex; align-items: center; gap: 12px; }
+.badge {
+  display: inline-block; min-width: 105px; padding: 5px 8px; border-radius: 4px;
+  font-size: 12px; font-weight: 600;
+}
+.badge--p1 { background: #fbe0da; color: #a82e17; }
+.badge--p2 { background: var(--amber-bg); color: var(--amber-text); }
+.badge--p3 { background: #e5ebe6; color: #455148; }
+.evacuee__distance { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.evacuee h3 { margin: 8px 0 6px; font-size: 18px; font-weight: 700; }
+.evacuee__tags { margin: 0; font-size: 13px; color: var(--muted); display: flex; align-items: center; }
+.dot { display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--muted); margin: 0 10px; vertical-align: middle; }
+
+.btn--soft {
+  width: 179px; padding: 11px 0; background: var(--green-50); color: var(--green-700);
+  flex-shrink: 0;
+}
+.btn--soft:hover:not(:disabled) { background: var(--green-100); }
+.btn--soft:disabled { cursor: default; color: var(--muted); background: #eef1ee; }
+
+/* kartu samping */
+.side-card { padding: 14px 15px 16px; }
+.side-card h2 { font-size: 20px; margin: 6px 0 10px; }
+.mini-map { position: relative; height: 206px; border-radius: 8px; overflow: hidden; }
+.mini-map svg { width: 100%; height: 100%; display: block; }
+
+/* form */
+.form label { display: block; font-size: 11.5px; font-weight: 600; margin: 10px 0 5px; }
+.form input {
+  width: 100%; padding: 8px 9px; font: inherit; font-size: 13px; color: var(--green-900);
+  background: #f3f6f3; border: 1px solid var(--line); border-radius: 6px;
+}
+.form input::placeholder { color: #6d7b72; }
+.form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form__error { margin: 10px 0 0; font-size: 12.5px; color: var(--danger); }
+.form .btn--block { margin-top: 12px; }
+
+@media (max-width: 960px) {
+  .relawan-grid { grid-template-columns: 1fr; }
+  .board { min-height: 0; }
+  .board__head { flex-wrap: wrap; align-items: flex-start; }
+  .evacuee { flex-wrap: wrap; }
+  .btn--soft { width: 100%; }
+}

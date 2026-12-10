@@ -34,9 +34,19 @@ export default {
         level2: '#a16207',
         level3: '#c2410c',
         level4: '#b91c1c',
+        emeraldBrand: {
+          50: '#eefaf4',
+          100: '#d8f4e5',
+          200: '#aee8cb',
+          500: '#16a36c',
+          600: '#129460',
+          700: '#0d7a4f',
+        },
       },
       fontFamily: {
         sans: [
+          'Geist',
+          'Inter',
           'ui-sans-serif',
           'system-ui',
           '-apple-system',
@@ -46,6 +56,7 @@ export default {
           'Arial',
           'sans-serif',
         ],
+        mono: ['Geist Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {
         card: '0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px -12px rgba(15, 23, 42, 0.16)',

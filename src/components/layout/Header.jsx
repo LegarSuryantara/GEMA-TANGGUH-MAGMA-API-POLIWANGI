@@ -1,0 +1,117 @@
+import { useApp } from "../../state/AppContext.jsx";
+import { UserIcon, WifiOffIcon } from "../icons/Icons.jsx";
+
+const NAV = [
+  { id: "warga", label: "Beranda Warga", href: "#/" },
+  { id: "relawan", label: "Dasbor Relawan", href: "#/relawan" },
+];
+
+export default function Header({ active = "warga", backHref = "#/" }) {
+  const { offline, toggleOffline } = useApp();
+  const isAuth = active === "login";
+  const authHref = isAuth ? backHref : "#/login";
+
+  return (
+    <header className="sticky top-0 z-30 bg-white border-b border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <a
+          href="#/"
+          className="flex items-center gap-2.5 text-left group focus:outline-none"
+        >
+          <span className="w-8 h-8 flex items-center justify-center text-[#1e2d3d] group-hover:text-[#129460] transition-colors">
+            <svg
+              viewBox="0 0 32 32"
+              fill="none"
+              className="w-7 h-7"
+              aria-hidden="true"
+            >
+              <polygon
+                points="16,2 28,9 28,23 16,30 4,23 4,9"
+                stroke="currentColor"
+                strokeWidth="2"
+                fill="#f8fafc"
+              />
+              <polygon
+                points="16,7 23.5,11.5 23.5,20.5 16,25 8.5,20.5 8.5,11.5"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                fill="none"
+                opacity="0.6"
+              />
+              <path d="M10.5 20L15 13.5L17.8 17L19.8 14.8L22 20H10.5Z" fill="#1e2d3d" />
+              <circle cx="16" cy="2" r="1.5" fill="currentColor" />
+              <circle cx="28" cy="9" r="1.5" fill="currentColor" />
+              <circle cx="28" cy="23" r="1.5" fill="currentColor" />
+              <circle cx="16" cy="30" r="1.5" fill="currentColor" />
+              <circle cx="4" cy="23" r="1.5" fill="currentColor" />
+              <circle cx="4" cy="9" r="1.5" fill="currentColor" />
+            </svg>
+          </span>
+          <span className="font-bold tracking-tight text-[17px] sm:text-[19px] text-[#17212f]">
+            GEMA-TANGGUH
+          </span>
+        </a>
+
+        <nav
+          className={`flex items-center gap-2 sm:gap-7 h-full ${isAuth ? "invisible" : ""}`}
+          aria-label="Navigasi utama"
+        >
+          {NAV.map((item) => (
+            <a
+              key={item.id}
+              href={item.href}
+              aria-current={active === item.id ? "page" : undefined}
+              className={`nav-tab h-full px-2 sm:px-3 text-sm sm:text-[15px] flex items-center transition-colors ${
+                active === item.id
+                  ? "active"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2">
+          <a
+            href={authHref}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/80 transition-colors border border-slate-200/80"
+          >
+            <UserIcon size={14} />
+            <span>{isAuth ? "Kembali ke Aplikasi" : "Masuk / Daftar"}</span>
+          </a>
+
+          <button
+            type="button"
+            onClick={toggleOffline}
+            title="Klik untuk simulasi Online / Mode Luring"
+            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all border cursor-pointer ${
+              offline
+                ? "bg-[#fef4d8] border-[#f4d482] text-[#9a5c0c]"
+                : "bg-[#e8f8ef] border-[#b7e9ce] text-[#0f7d52]"
+            }`}
+          >
+            {offline ? (
+              <WifiOffIcon size={14} className="text-[#b4690e]" />
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-[#16a36c]" />
+            )}
+            <span>
+              {offline ? "Mode Luring • Data Tersimpan" : "Online • Siap Luring"}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div className="sm:hidden border-t border-slate-100 px-4 py-1.5 flex items-center justify-between bg-slate-50/70 text-xs">
+        <span className="text-slate-500">Pratinjau GEMA-TANGGUH</span>
+        <a
+          href={authHref}
+          className="font-medium text-[#129460] hover:underline"
+        >
+          {isAuth ? "Kembali ke Aplikasi" : "Buka Masuk / Daftar"}
+        </a>
+      </div>
+    </header>
+  );
+}

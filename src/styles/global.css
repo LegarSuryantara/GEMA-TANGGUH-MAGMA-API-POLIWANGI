@@ -1,0 +1,147 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
+:root {
+  --green-900: #12301f;
+  --green-700: #14664a;
+  --green-600: #146746;
+  --green-100: #e2f0e6;
+  --green-50: #edf5ee;
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --line: #dbe3dc;
+  --muted: #5b6b61;
+  --amber-bg: #fdebd0;
+  --amber-text: #94480a;
+  --danger: #b2381f;
+  --radius: 12px;
+  --container: 1320px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: "Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: #1a2433;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* ===== Header tabs ===== */
+.nav-tab {
+  position: relative;
+  transition: color 0.15s ease;
+}
+.nav-tab.active {
+  color: #0e8a59;
+  font-weight: 600;
+}
+.nav-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background-color: #16a36c;
+  border-radius: 3px 3px 0 0;
+}
+
+/* ===== Modal ===== */
+.modal-backdrop {
+  animation: fadeIn 0.16s ease-out;
+}
+.modal-panel {
+  animation: popIn 0.18s ease-out;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ===== Toast ===== */
+.toast-enter {
+  animation: slideUp 0.2s ease-out;
+}
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ===== Map marker label ===== */
+.map-label-clean {
+  color: #1e293b;
+  font-weight: 600;
+  font-size: 11.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px rgba(255, 255, 255, 0.95),
+    0 0 6px rgba(255, 255, 255, 0.9);
+}
+
+/* ===== Leaflet overrides ===== */
+.leaflet-container {
+  background: #f2f5f2;
+  font-family: "Geist", "Inter", system-ui, sans-serif;
+}
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.85) !important;
+  color: #64748b;
+  font-size: 10px;
+  line-height: 1.4;
+  padding: 1px 6px;
+  border-radius: 4px 0 0 0;
+}
+.leaflet-control-attribution a {
+  color: #0d7a4f;
+}
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

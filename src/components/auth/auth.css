@@ -1,0 +1,51 @@
+.auth { display: flex; justify-content: center; padding: 40px 24px 20px; }
+.auth__card {
+  width: 100%; max-width: 560px; padding: 28px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 24px;
+  box-shadow: 0 8px 30px rgba(20, 60, 40, .08);
+}
+.auth__title { margin: 6px 0 2px; font-size: 32px; line-height: 1.15; font-weight: 700; }
+.auth__sub { margin: 0 0 18px; font-size: 14px; color: var(--muted); }
+
+.segmented {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px;
+  background: #f3f6f3; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 16px;
+}
+.segmented__item {
+  padding: 11px 0; border: 0; border-radius: 8px; background: transparent;
+  font-size: 15px; font-weight: 700; color: var(--green-700);
+}
+.segmented__item.is-active { background: var(--green-100); }
+.segmented__item:not(.is-active):hover { background: #e9efe9; }
+
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.role {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0; text-align: left;
+  padding: 12px; min-height: 106px; background: #fff; color: var(--green-900);
+  border: 1px solid var(--line); border-radius: 10px; transition: background .15s, border-color .15s;
+}
+.role:hover { border-color: #9ec5ad; }
+.role.is-selected { background: var(--green-50); border-color: #74b28f; }
+.role__top { width: 100%; display: flex; justify-content: space-between; align-items: center; color: var(--green-700); margin-bottom: 8px; }
+.role strong { font-size: 15px; font-weight: 700; }
+.role small { margin-top: 12px; font-size: 12px; color: var(--muted); }
+
+.field { margin-bottom: 14px; }
+.field label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.field input {
+  width: 100%; height: 42px; padding: 0 12px; font: inherit; font-size: 13.5px;
+  color: var(--green-900); background: #f3f6f3; border: 1px solid var(--line); border-radius: 8px;
+}
+.field input::placeholder { color: #5f6f65; }
+
+.auth__error { margin: 0 0 12px; font-size: 13px; color: var(--danger); }
+.auth__submit { height: 46px; padding: 0; margin: 20px 0 20px; font-size: 14.5px; }
+
+.demo { padding: 14px; background: #f3f6f3; border: 1px solid var(--line); border-radius: 8px; }
+.demo .eyebrow { font-size: 10.5px; margin-bottom: 10px; }
+.demo p:last-child { margin: 0; font-size: 13px; color: var(--muted); }
+
+@media (max-width: 520px) {
+  .auth__card { padding: 20px; }
+  .roles { grid-template-columns: 1fr; }
+}
