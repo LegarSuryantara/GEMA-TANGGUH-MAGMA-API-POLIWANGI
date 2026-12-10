@@ -30,6 +30,8 @@ async function setupTestDb() {
 async function truncateTables(db) {
   await db("users").truncate();
   await db("magma_token").truncate();
+  await db("magma_cache").truncate();
+  await db("magma_events").truncate();
 }
 
 module.exports = { setupTestDb, truncateTables, assertTestDatabase };
