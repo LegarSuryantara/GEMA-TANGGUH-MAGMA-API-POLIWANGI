@@ -119,3 +119,44 @@ test("parseDatabaseUrl rejects an invalid URL without echoing it", () => {
     return true;
   });
 });
+
+const VAPID = {
+  VAPID_PUBLIC_KEY: "BPublicKeyUji_-123",
+  VAPID_PRIVATE_KEY: "privateKeyUji_-456",
+  VAPID_SUBJECT: "mailto:admin@gema.example.id",
+};
+
+test("push is disabled without VAPID keys", () => {
+  const config = loadConfig(validEnv());
+  assert.equal(config.push.enabled, false);
+});
+
+test("push is enabled with all three VAPID values", () => {
+  const config = loadConfig(validEnv(VAPID));
+  assert.equal(config.push.enabled, true);
+  assert.equal(config.push.publicKey, VAPID.VAPID_PUBLIC_KEY);
+  assert.equal(config.push.privateKey, VAPID.VAPID_PRIVATE_KEY);
+  assert.equal(config.push.subject, VAPID.VAPID_SUBJECT);
+});
+
+test("loadConfig requires all three VAPID values together", () => {
+  assert.throws(() => loadConfig(validEnv({ VAPID_PUBLIC_KEY: VAPID.VAPID_PUBLIC_KEY })), /VAPID/);
+  assert.throws(
+    () => loadConfig(validEnv({ ...VAPID, VAPID_SUBJECT: "" })),
+    (err) => /VAPID/.test(err.message) && !err.message.includes(VAPID.VAPID_PRIVATE_KEY),
+  );
+});
+
+test("VAPID_SUBJECT must be mailto: or https:", () => {
+  assert.throws(() => loadConfig(validEnv({ ...VAPID, VAPID_SUBJECT: "admin@gema.example.id" })), /VAPID_SUBJECT/);
+  assert.doesNotThrow(() => loadConfig(validEnv({ ...VAPID, VAPID_SUBJECT: "https://gema.example.id" })));
+});
+
+test("notify radii default to 100, 300, 25 and accept overrides", () => {
+  assert.deepEqual(loadConfig(validEnv()).push.radiusKm, { earthquake: 100, tsunami: 300, groundMovement: 25 });
+  const config = loadConfig(
+    validEnv({ NOTIFY_EARTHQUAKE_RADIUS_KM: "150", NOTIFY_TSUNAMI_RADIUS_KM: "500", NOTIFY_GROUND_MOVEMENT_RADIUS_KM: "10" }),
+  );
+  assert.deepEqual(config.push.radiusKm, { earthquake: 150, tsunami: 500, groundMovement: 10 });
+  assert.throws(() => loadConfig(validEnv({ NOTIFY_EARTHQUAKE_RADIUS_KM: "0" })), /NOTIFY_EARTHQUAKE_RADIUS_KM/);
+});

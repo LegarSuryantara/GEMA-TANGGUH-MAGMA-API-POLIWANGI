@@ -6,7 +6,8 @@ Backend untuk MAGMA API Hackathon 2026: agregator API MAGMA Indonesia (PVMBG) da
 
 Status: server Express dasar (`GET /api/health`), validasi `.env`, autentikasi
 (`POST /api/auth/register`, `POST /api/auth/login`, middleware `verifyToken` & `requireRole`),
-token MAGMA, pemantau MAGMA latar belakang, dan `GET /api/magma/hazards`.
+token MAGMA, pemantau MAGMA latar belakang, `GET /api/magma/hazards`, dan notifikasi kedekatan bahaya
+(`/api/notifications`, Web Push).
 
 ## Menjalankan
 
@@ -63,6 +64,26 @@ router.get("/antrean", verifyToken(deps), requireRole("relawan"), handler);
 - **Kejadian baru** (level naik/turun, letusan, gempa, gerakan tanah) dicatat di `magma_events`
   sebagai sumber notifikasi berikutnya. Data pertama hanya jadi pembanding (tanpa kejadian).
 - `MAGMA_MODE=fixture` membaca `api/fixtures/magma/*.json` (tanpa token, tanpa kuota).
+
+## Notifikasi kedekatan bahaya (Web Push)
+
+Gratis, tanpa akun atau paket berlangganan: kunci VAPID dibuat sendiri dan pesan dikirim lewat layanan
+push bawaan browser. "Subscribe" = alamat push dari browser saat warga menekan "Izinkan Notifikasi".
+
+- Aktifkan: `npm run vapid` (sekali) → isi `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` di `.env`;
+  public key juga ke `VITE_VAPID_PUBLIC_KEY` frontend. Kosong → endpoint 503, pengirim tidak berjalan.
+- `GET /api/notifications/public-key` (publik) · `POST /api/notifications/subscribe` dan
+  `DELETE /api/notifications/subscribe` (login). Body subscribe: `PushSubscription` + `location: { lat, lng }`.
+  Lokasi dicek sekali ke MAGMA `my-location` (publik, tanpa kuota) untuk zona resmi; koordinat disimpan
+  dibulatkan 2 desimal (±1 km). Batas 10 subscribe/jam per pengguna.
+- Penerima: level gunung berubah / letusan → warga di **KRB resmi** gunung itu; gempa → dalam
+  `NOTIFY_EARTHQUAKE_RADIUS_KM` (100); berpotensi tsunami → juga zona tsunami resmi dalam
+  `NOTIFY_TSUNAMI_RADIUS_KM` (300); gerakan tanah → dalam `NOTIFY_GROUND_MOVEMENT_RADIUS_KM` (25).
+- Pengirim (`notification.dispatcher.service.js`) berjalan setelah pemantau menulis kejadian baru dan
+  setiap menit. Satu alamat menerima satu kejadian sekali; kejadian > 24 jam dan kejadian sebelum warga
+  berlangganan tidak dikirim; gagal sementara dicoba maks 3 kali; alamat kedaluwarsa (404/410) dihapus.
+- Isi pesan menyalin teks resmi (label level, judul MAGMA), menyebut jarak apa adanya, dan diakhiri
+  "Sumber: MAGMA Indonesia, PVMBG. Bukan kanal peringatan resmi PVMBG."
 
 ## Stack
 

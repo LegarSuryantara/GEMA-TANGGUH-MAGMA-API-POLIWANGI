@@ -13,7 +13,8 @@
     "migrate": "knex migrate:latest",
     "migrate:rollback": "knex migrate:rollback",
     "seed": "knex seed:run",
-    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\""
+    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
+    "vapid": "web-push generate-vapid-keys"
   },
   "license": "UNLICENSED",
   "dependencies": {
@@ -32,6 +33,7 @@
     "multer": "^2.0.2",
     "mysql2": "^3.15.2",
     "sanitize-html": "^2.17.0",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "web-push": "^3.6.7"
   }
 }

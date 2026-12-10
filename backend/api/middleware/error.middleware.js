@@ -22,7 +22,8 @@ function errorHandler(err, req, res, next) {
   if (err.expose && err.status >= 400 && err.status < 500) {
     return res.status(err.status).json({ message: "Permintaan tidak valid." });
   }
-  console.error(err);
+  // Hanya stack (berisi pesan): properti tambahan driver DB (mis. err.sql berisi nilai) tidak dicetak.
+  console.error(err instanceof Error ? err.stack : String(err));
   return res.status(500).json({ message: "Terjadi kesalahan pada server." });
 }
 

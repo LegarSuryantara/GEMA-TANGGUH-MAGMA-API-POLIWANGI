@@ -36,13 +36,32 @@ function describeError(err) {
   return `${err?.code ?? err?.name ?? "error"} ${short}`;
 }
 
-function createMagmaPoller({ db, client, now = Date.now, timers = { setTimeout, clearTimeout }, log = console.error }) {
+// onEvents: dipanggil (tanpa ditunggu) setelah run yang menulis kejadian baru, mis. pengirim notifikasi.
+function createMagmaPoller({
+  db,
+  client,
+  now = Date.now,
+  timers = { setTimeout, clearTimeout },
+  log = console.error,
+  onEvents = () => {},
+}) {
   const inFlight = new Map(); // nama sumber → Promise run yang sedang berjalan
   const handles = new Map(); // nama sumber → timer berikutnya
   let stopped = false;
 
+  // Kegagalan pengirim notifikasi tidak menggagalkan run (cache dan kejadian sudah tersimpan).
+  function notifyEvents() {
+    const fail = (err) => log(`[magma] pemrosesan kejadian gagal: ${describeError(err)}`);
+    try {
+      Promise.resolve(onEvents()).catch(fail);
+    } catch (err) {
+      fail(err);
+    }
+  }
+
   async function run(name) {
     const source = SOURCES[name];
+    let inserted = 0;
     try {
       const mapped = source.map(await client.get(source.path));
       const fetchedAt = new Date(now());
@@ -50,16 +69,17 @@ function createMagmaPoller({ db, client, now = Date.now, timers = { setTimeout, 
         const state = await readCache(db, source.stateKey);
         const previous = state ? { levels: state.payload, updatedAt: state.fetchedAt.toISOString() } : undefined;
         const events = detectEvents(name, previous, mapped, fetchedAt);
-        await insertEvents(db, events);
+        inserted = await insertEvents(db, events);
         await saveCache(db, name, mapped, fetchedAt);
         await saveCache(db, source.stateKey, nextLevelState(state?.payload, mapped), fetchedAt);
         // Level berubah → ambil laporan VAR sekarang juga, agar rekomendasi tidak tertinggal ±1 jam.
         if (source.refreshOnChange && events.length > 0) await runSource(source.refreshOnChange);
       } else {
         const previous = await readCache(db, name);
-        await insertEvents(db, detectEvents(name, previous?.payload, mapped, fetchedAt));
+        inserted = await insertEvents(db, detectEvents(name, previous?.payload, mapped, fetchedAt));
         await saveCache(db, name, mapped, fetchedAt);
       }
+      if (inserted > 0) notifyEvents();
       return { ok: true };
     } catch (err) {
       log(`[magma] ${name} gagal: ${describeError(err)}`);

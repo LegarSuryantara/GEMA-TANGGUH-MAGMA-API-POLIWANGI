@@ -366,3 +366,40 @@ test("stop clears pending timers and no run is scheduled after it", async () => 
   await first.fn();
   assert.equal(timers.scheduled.length, count);
 });
+
+test("onEvents runs after a run that wrote events", async () => {
+  const client = stubClient();
+  let calls = 0;
+  const p = createMagmaPoller({ db, client, now, log: () => {}, onEvents: () => (calls += 1) });
+
+  await p.runSource("volcano-list"); // baseline: tanpa kejadian
+  assert.equal(calls, 0);
+  const raw = require("../api/fixtures/magma/v2_volcano_list.json");
+  client.override(LIST, raw.map((v) => (v.ga_code === "SMR" ? { ...v, ga_status: 4 } : v)));
+  t += 5 * MINUTE;
+  await p.runSource("volcano-list");
+
+  assert.equal(calls, 1);
+});
+
+test("an onEvents error does not fail the run", async () => {
+  const client = stubClient();
+  const lines = [];
+  const p = createMagmaPoller({
+    db,
+    client,
+    now,
+    log: (line) => lines.push(line),
+    onEvents: () => Promise.reject(new Error("pengirim gagal")),
+  });
+
+  await p.runSource("volcano-list");
+  const raw = require("../api/fixtures/magma/v2_volcano_list.json");
+  client.override(LIST, raw.map((v) => (v.ga_code === "SMR" ? { ...v, ga_status: 4 } : v)));
+  t += 5 * MINUTE;
+
+  assert.deepEqual(await p.runSource("volcano-list"), { ok: true });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /pengirim gagal/);
+});
