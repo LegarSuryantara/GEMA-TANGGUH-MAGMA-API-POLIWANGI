@@ -1,4 +1,4 @@
-// Client MAGMA Geohazard API (/api/v2, wajib Bearer token).
+// Client MAGMA Geohazard API (/api/v2, wajib Bearer token) dan API publik (/api/public, tanpa token).
 //
 // Mode fixture: membaca api/fixtures/magma/<path>.json, tanpa token dan tanpa kuota.
 // Mode live: GET {MAGMA_BASE_URL}{path}. Token ditolak (401/403) → token itu dibuang lewat
@@ -14,14 +14,15 @@ const REQUEST_TIMEOUT_MS = 10 * 1000;
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 // Path MAGMA yang sah: /api/v2/ diikuti huruf, angka, strip, dan garis miring.
 const FIXTURE_PATH = /^\/api\/(v2(?:\/[a-z0-9-]+)+)$/;
+const PUBLIC_PATH = /^\/api\/(public(?:\/[a-z0-9-]+)+)$/;
 
 function parseRetryAfter(header) {
   const seconds = Number(header);
   return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : DEFAULT_RETRY_AFTER_SECONDS;
 }
 
-async function readFixture(apiPath) {
-  const match = FIXTURE_PATH.exec(apiPath);
+async function readFixture(apiPath, pattern = FIXTURE_PATH) {
+  const match = pattern.exec(apiPath);
   if (!match) throw new MagmaError(404, "Fixture MAGMA tidak ditemukan.");
   try {
     const text = await fs.readFile(path.join(FIXTURE_DIR, `${match[1].replaceAll("/", "_")}.json`), "utf8");
@@ -31,13 +32,27 @@ async function readFixture(apiPath) {
   }
 }
 
+async function readJson(res) {
+  if (res.status === 429) {
+    throw new MagmaError(429, "Kuota MAGMA habis sementara.", parseRetryAfter(res.headers.get("retry-after")));
+  }
+  if (!res.ok) throw new MagmaError(502, `MAGMA bermasalah (HTTP ${res.status}).`);
+  try {
+    return await res.json();
+  } catch {
+    throw new MagmaError(502, "Respons MAGMA bukan JSON.");
+  }
+}
+
 function createMagmaClient({ config, tokens, fetch = globalThis.fetch }) {
   const { mode, baseUrl } = config.magma;
 
   async function request(apiPath, token) {
+    const headers = { Accept: "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
     try {
       return await fetch(`${baseUrl}${apiPath}`, {
-        headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+        headers,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch {
@@ -59,19 +74,18 @@ function createMagmaClient({ config, tokens, fetch = globalThis.fetch }) {
         throw new MagmaError(502, `MAGMA menolak token (HTTP ${res.status}).`);
       }
     }
-    if (res.status === 429) {
-      throw new MagmaError(429, "Kuota MAGMA habis sementara.", parseRetryAfter(res.headers.get("retry-after")));
-    }
-    if (!res.ok) throw new MagmaError(502, `MAGMA bermasalah (HTTP ${res.status}).`);
-
-    try {
-      return await res.json();
-    } catch {
-      throw new MagmaError(502, "Respons MAGMA bukan JSON.");
-    }
+    return readJson(res);
   }
 
-  return { get };
+  // API publik MAGMA (mis. /api/public/geohazard/my-location): tanpa token, tanpa kuota /api/v2.
+  async function getPublic(apiPath, query = {}) {
+    if (!PUBLIC_PATH.test(apiPath)) throw new MagmaError(404, "Fixture MAGMA tidak ditemukan.");
+    if (mode === "fixture") return readFixture(apiPath, PUBLIC_PATH);
+    const search = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)])).toString();
+    return readJson(await request(search ? `${apiPath}?${search}` : apiPath, null));
+  }
+
+  return { get, getPublic };
 }
 
 module.exports = { createMagmaClient };

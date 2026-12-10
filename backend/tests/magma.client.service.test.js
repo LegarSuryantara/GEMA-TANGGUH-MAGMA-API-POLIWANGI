@@ -159,3 +159,42 @@ test("a network error throws 503 and leaks nothing", async () => {
     return true;
   });
 });
+
+const MY_LOCATION = "/api/public/geohazard/my-location";
+
+test("getPublic in fixture mode reads the my-location file", async () => {
+  const client = createMagmaClient({ config: testConfig({ MAGMA_MODE: "fixture" }), tokens: stubTokens(["t"]) });
+
+  const body = await client.getPublic(MY_LOCATION, { lat: -7.54, lng: 110.44 });
+
+  assert.equal(body.data.volcano.namobj, "MERAPI");
+  assert.equal(body.data.volcano.indga, 3);
+});
+
+test("getPublic in live mode sends no Authorization and passes the query", async () => {
+  fake.setApiResponse(MY_LOCATION, 200, { success: true, data: { volcano: null } });
+  const tokens = stubTokens(["t"]);
+  const client = createMagmaClient({ config: liveConfig(), tokens });
+
+  const body = await client.getPublic(MY_LOCATION, { lat: -7.54, lng: 110.44 });
+
+  assert.deepEqual(body, { success: true, data: { volcano: null } });
+  assert.equal(fake.apiCalls.length, 1);
+  assert.equal(fake.apiCalls[0].authorization, undefined);
+  assert.deepEqual(fake.apiCalls[0].query, { lat: "-7.54", lng: "110.44" });
+  assert.equal(tokens.calls.getToken, 0);
+});
+
+test("getPublic 429 carries Retry-After", async () => {
+  fake.setApiResponse(MY_LOCATION, 429, { message: "Too Many" }, { "Retry-After": "30" });
+  const client = createMagmaClient({ config: liveConfig(), tokens: stubTokens(["t"]) });
+
+  await assert.rejects(client.getPublic(MY_LOCATION, { lat: 1, lng: 110 }), { status: 429, retryAfterSeconds: 30 });
+});
+
+test("getPublic refuses a path outside /api/public", async () => {
+  const client = createMagmaClient({ config: liveConfig(), tokens: stubTokens(["t"]) });
+
+  await assert.rejects(client.getPublic("/api/v2/volcano/list", {}), { status: 404 });
+  assert.equal(fake.apiCalls.length, 0);
+});

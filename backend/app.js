@@ -5,9 +5,17 @@ const cors = require("cors");
 const { errorHandler } = require("./api/middleware/error.middleware");
 const { createAuthRouter } = require("./api/routes/auth.routes");
 const { createMagmaRouter } = require("./api/routes/magma.routes");
+const { createNotificationRouter } = require("./api/routes/notification.routes");
+const { createMagmaClient } = require("./api/service/magma.client.service");
 
 // config: hasil loadConfig(). db: instance Knex (lihat api/config/database.config.js).
-function createApp(config, db) {
+// deps.magmaClient: client MAGMA (default: tanpa token, cukup untuk API publik my-location;
+// dibuat saat pertama dipakai, jadi config tanpa bagian magma tetap bisa membuat app).
+function createApp(config, db, deps = {}) {
+  let defaultClient;
+  const magmaClient = deps.magmaClient ?? {
+    getPublic: (...args) => (defaultClient ??= createMagmaClient({ config, tokens: null })).getPublic(...args),
+  };
   const app = express();
 
   app.use(helmet());
@@ -18,6 +26,7 @@ function createApp(config, db) {
   app.get("/api/health", (req, res) => res.json({ status: "ok" }));
   app.use("/api/auth", createAuthRouter({ config, db }));
   app.use("/api/magma", createMagmaRouter({ config, db }));
+  app.use("/api/notifications", createNotificationRouter({ config, db, magmaClient }));
 
   app.use((req, res) => res.status(404).json({ message: "Not found" }));
   app.use(errorHandler);
@@ -30,8 +39,9 @@ if (require.main === module) {
   const { loadConfig } = require("./api/config/env.config");
   const { createDb } = require("./api/config/database.config");
   const { createMagmaTokenManager } = require("./api/service/magma.token.service");
-  const { createMagmaClient } = require("./api/service/magma.client.service");
   const { createMagmaPoller } = require("./api/service/magma.poller.service");
+  const { createPushSender } = require("./api/service/push.sender.service");
+  const { createNotificationDispatcher } = require("./api/service/notification.dispatcher.service");
 
   let config;
   try {
@@ -44,18 +54,28 @@ if (require.main === module) {
   const db = createDb();
   // Pemantau MAGMA berjalan 24 jam di proses ini saja (createApp tidak memulainya, jadi test aman).
   const tokens = createMagmaTokenManager({ config, db });
-  const poller = createMagmaPoller({ db, client: createMagmaClient({ config, tokens }) });
+  const magmaClient = createMagmaClient({ config, tokens });
+  // Notifikasi Web Push hanya berjalan bila kunci VAPID diisi.
+  const dispatcher = config.push.enabled
+    ? createNotificationDispatcher({ config, db, sender: createPushSender({ config }) })
+    : null;
+  const poller = createMagmaPoller({ db, client: magmaClient, onEvents: () => dispatcher?.safeDispatch() });
 
-  const server = createApp(config, db).listen(config.app.port, () => {
+  const server = createApp(config, db, { magmaClient }).listen(config.app.port, () => {
     console.log(`GEMA-TANGGUH backend berjalan di port ${config.app.port} (${config.env}, MAGMA ${config.magma.mode})`);
     poller.start().catch((err) => console.error("[magma] pemantau gagal dimulai:", err.message));
+    if (dispatcher) dispatcher.start();
+    else console.log("Notifikasi Web Push nonaktif (VAPID_* belum diisi).");
   });
 
   const shutdown = () => {
     poller.stop();
-    // Koneksi keep-alive bisa menahan server.close(): paksa keluar setelah 10 detik.
+    // Koneksi keep-alive atau kiriman push yang lama bisa menahan penutupan: paksa keluar setelah 10 detik.
     setTimeout(() => process.exit(0), 10 * 1000).unref();
-    server.close(() => db.destroy().finally(() => process.exit(0)));
+    // Tunggu kiriman notifikasi yang sedang berjalan tercatat sebelum koneksi DB ditutup.
+    Promise.resolve(dispatcher?.stop()).finally(() =>
+      server.close(() => db.destroy().finally(() => process.exit(0))),
+    );
   };
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);

@@ -29,7 +29,18 @@ const schema = Joi.object({
     otherwise: Joi.string().pattern(/^[0-9a-fA-F]{64}$/).allow("").default(""),
   }).messages({ "string.pattern.base": "APP_DATA_KEY harus 64 karakter hex" }),
   VOLUNTEER_REQUIRE_VERIFICATION: Joi.boolean().truthy("1").falsy("0").default(true),
+  // Web Push (VAPID), gratis. Opsional, tapi ketiganya diisi bersamaan. Buat dengan: npm run vapid
+  VAPID_PUBLIC_KEY: Joi.string().pattern(/^[A-Za-z0-9_-]+$/).allow("").default(""),
+  VAPID_PRIVATE_KEY: Joi.string().pattern(/^[A-Za-z0-9_-]+$/).allow("").default(""),
+  VAPID_SUBJECT: Joi.string().pattern(/^(mailto:\S+|https:\/\/\S+)$/).allow("").default("")
+    .messages({ "string.pattern.base": "VAPID_SUBJECT harus diawali mailto: atau https://" }),
+  // Jarak (km) penyaring penerima notifikasi.
+  NOTIFY_EARTHQUAKE_RADIUS_KM: Joi.number().positive().default(100),
+  NOTIFY_TSUNAMI_RADIUS_KM: Joi.number().positive().default(300),
+  NOTIFY_GROUND_MOVEMENT_RADIUS_KM: Joi.number().positive().default(25),
 }).unknown(true);
+
+const VAPID_KEYS = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"];
 
 function loadConfig(env = process.env) {
   const { value, error } = schema.validate(env, { abortEarly: false });
@@ -37,6 +48,10 @@ function loadConfig(env = process.env) {
     // Error baru tanpa error.details / _original (keduanya memuat nilai rahasia).
     const problems = error.details.map((d) => `- ${d.message}`).join("\n");
     throw new Error(`Konfigurasi .env tidak valid:\n${problems}`);
+  }
+  const vapidFilled = VAPID_KEYS.filter((key) => value[key] !== "");
+  if (vapidFilled.length > 0 && vapidFilled.length < VAPID_KEYS.length) {
+    throw new Error(`Konfigurasi .env tidak valid:\n- ${VAPID_KEYS.join(", ")} harus diisi bersamaan`);
   }
 
   return {
@@ -56,6 +71,17 @@ function loadConfig(env = process.env) {
       appId: value.MAGMA_APP_ID,
       secretKey: value.MAGMA_SECRET_KEY,
       token: value.MAGMA_TOKEN,
+    },
+    push: {
+      enabled: vapidFilled.length === VAPID_KEYS.length,
+      publicKey: value.VAPID_PUBLIC_KEY,
+      privateKey: value.VAPID_PRIVATE_KEY,
+      subject: value.VAPID_SUBJECT,
+      radiusKm: {
+        earthquake: value.NOTIFY_EARTHQUAKE_RADIUS_KM,
+        tsunami: value.NOTIFY_TSUNAMI_RADIUS_KM,
+        groundMovement: value.NOTIFY_GROUND_MOVEMENT_RADIUS_KM,
+      },
     },
   };
 }

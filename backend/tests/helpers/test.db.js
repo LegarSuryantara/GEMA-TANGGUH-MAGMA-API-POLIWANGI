@@ -27,11 +27,19 @@ async function setupTestDb() {
   return db;
 }
 
+// TRUNCATE ditolak MySQL untuk tabel yang dirujuk foreign key: matikan pemeriksaan FK di satu
+// koneksi (transaksi) selama pengosongan.
+const TABLES = ["push_deliveries", "push_subscriptions", "users", "magma_token", "magma_cache", "magma_events"];
+
 async function truncateTables(db) {
-  await db("users").truncate();
-  await db("magma_token").truncate();
-  await db("magma_cache").truncate();
-  await db("magma_events").truncate();
+  await db.transaction(async (trx) => {
+    await trx.raw("SET FOREIGN_KEY_CHECKS = 0");
+    try {
+      for (const table of TABLES) await trx(table).truncate();
+    } finally {
+      await trx.raw("SET FOREIGN_KEY_CHECKS = 1");
+    }
+  });
 }
 
 module.exports = { setupTestDb, truncateTables, assertTestDatabase };

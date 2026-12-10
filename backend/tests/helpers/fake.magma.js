@@ -21,14 +21,18 @@ async function startFakeMagma() {
   let logins = 0;
   let override = null;
   let lastQuery = null;
-  // GET /api/v2/*: respons per path (antrean; respons terakhir dipakai ulang).
+  // GET /api/v2/* dan /api/public/*: respons per path (antrean; respons terakhir dipakai ulang).
   let apiResponses = new Map();
   let apiCalls = [];
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://fake.magma");
-    if (req.method === "GET" && url.pathname.startsWith("/api/v2/")) {
-      apiCalls.push({ path: url.pathname, authorization: req.headers.authorization });
+    if (req.method === "GET" && /^\/api\/(v2|public)\//.test(url.pathname)) {
+      apiCalls.push({
+        path: url.pathname,
+        authorization: req.headers.authorization,
+        query: Object.fromEntries(url.searchParams),
+      });
       const queue = apiResponses.get(url.pathname);
       const r = queue?.length > 1 ? queue.shift() : queue?.[0];
       if (!r) {
