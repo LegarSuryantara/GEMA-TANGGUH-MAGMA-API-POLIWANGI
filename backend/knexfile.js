@@ -1,15 +1,17 @@
 // Konfigurasi Knex untuk CLI (migrate/seed) dan aplikasi.
-// Semua nilai koneksi diambil dari .env — lihat default.env.
+// Koneksi diambil dari DATABASE_URL di .env — lihat .env.example.
 require("dotenv").config({ quiet: true });
+const { parseDatabaseUrl } = require("./api/config/env.config");
+
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL belum diisi di .env (lihat .env.example)");
+}
+const db = parseDatabaseUrl(process.env.DATABASE_URL);
 
 const base = {
   client: "mysql2",
   connection: {
-    host: process.env.DB_HOST || "127.0.0.1",
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_DATABASE,
+    ...db,
     charset: "utf8mb4",
     // Simpan & baca DATETIME sebagai UTC agar tidak tergeser zona waktu server.
     timezone: "Z",
@@ -37,7 +39,10 @@ module.exports = {
     ...base,
     connection: {
       ...base.connection,
-      database: process.env.DB_DATABASE_TEST || `${process.env.DB_DATABASE}_test`,
+      // DATABASE_URL_TEST opsional; tanpa itu pakai DB yang sama dengan akhiran _test.
+      ...(process.env.DATABASE_URL_TEST
+        ? parseDatabaseUrl(process.env.DATABASE_URL_TEST)
+        : { database: `${db.database}_test` }),
     },
   },
 };
