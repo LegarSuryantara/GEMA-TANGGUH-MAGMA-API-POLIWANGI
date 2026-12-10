@@ -1,0 +1,127 @@
+import { useState } from "react";
+import { useApp } from "../../state/AppContext.jsx";
+import Modal from "../layout/Modal.jsx";
+import {
+  AshCloudIcon,
+  CameraIcon,
+  CrackIcon,
+  GasIcon,
+  MapPinIcon,
+  SlopeIcon,
+  WifiOffIcon,
+} from "../icons/Icons.jsx";
+
+const HAMBATAN = [
+  { label: "Jalan Longsor / Putus", Icon: SlopeIcon },
+  { label: "Bau Belerang", Icon: GasIcon },
+  { label: "Hujan Abu", Icon: AshCloudIcon },
+  { label: "Retakan Tanah", Icon: CrackIcon },
+];
+
+const randomCoordinate = () => {
+  const lat = (-8.15 - Math.random() * 0.03).toFixed(4);
+  const lng = (114.0 + Math.random() * 0.04).toFixed(4);
+  return `${lat}, ${lng}`;
+};
+
+export default function LaporModal({ onClose }) {
+  const { addReport, showToast } = useApp();
+  const [selected, setSelected] = useState("Jalan Longsor / Putus");
+  const [gps, setGps] = useState("-8.1612, 114.0184");
+  const [photoLabel, setPhotoLabel] = useState(
+    "Unggah Foto Lapangan (Maks. 2 MB)"
+  );
+
+  const refreshGps = () => {
+    setGps(randomCoordinate());
+    showToast("Koordinat GPS Dusun Krajan diperbarui");
+  };
+
+  const handleFile = (event) => {
+    const file = event.target.files?.[0];
+    if (file) setPhotoLabel(`Foto dipilih: ${file.name}`);
+  };
+
+  const submit = (event) => {
+    event.preventDefault();
+    addReport({ type: selected, coord: gps, location: "Dusun Krajan" });
+    setPhotoLabel("Unggah Foto Lapangan (Maks. 2 MB)");
+    onClose();
+  };
+
+  return (
+    <Modal
+      title="Lapor Kondisi Lapangan"
+      width="max-w-[465px]"
+      onClose={onClose}
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-2.5">
+          <span className="block text-sm font-semibold text-slate-800">
+            Pilih Jenis Hambatan
+          </span>
+          <div className="grid grid-cols-2 gap-3">
+            {HAMBATAN.map(({ label, Icon }) => {
+              const active = selected === label;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setSelected(label)}
+                  className={
+                    active
+                      ? "flex flex-col items-center justify-center gap-2 py-4 px-3 rounded-xl border-2 text-sm font-semibold transition-all cursor-pointer bg-[#fdecec] border-[#ef7b7b] text-[#c83232]"
+                      : "flex flex-col items-center justify-center gap-2 py-4 px-3 rounded-xl border text-sm font-medium transition-all cursor-pointer bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                  }
+                >
+                  <Icon size={30} className="shrink-0" />
+                  <span className="text-center leading-tight">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={refreshGps}
+          className="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#f4f6f8] hover:bg-[#e9edf2] text-sm text-slate-700 transition-colors cursor-pointer text-left"
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <MapPinIcon size={16} className="text-slate-600 shrink-0" />
+            <span className="font-medium truncate">
+              Koordinat GPS Otomatis (Dusun Krajan)
+            </span>
+          </span>
+          <span className="text-[11px] font-mono text-slate-500 shrink-0">
+            {gps}
+          </span>
+        </button>
+
+        <label className="flex items-center gap-2.5 w-full px-4 py-3.5 rounded-xl border-2 border-dashed border-slate-300 hover:border-slate-400 bg-white text-sm text-slate-700 cursor-pointer transition-colors">
+          <CameraIcon size={16} className="text-slate-500 shrink-0" />
+          <span>{photoLabel}</span>
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleFile}
+          />
+        </label>
+
+        <div className="space-y-2">
+          <button
+            type="submit"
+            className="w-full py-3 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-white text-sm sm:text-[15px] font-semibold flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+          >
+            <WifiOffIcon size={16} />
+            <span>Simpan ke Antrean Luring</span>
+          </button>
+          <p className="text-center text-xs text-slate-500">
+            Menunggu Verifikasi Relawan • Layer terpisah dari data resmi PVMBG
+          </p>
+        </div>
+      </form>
+    </Modal>
+  );
+}
