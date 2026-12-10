@@ -163,6 +163,26 @@ test("invalidate requires the rejected token", async () => {
   await assert.rejects(manager().invalidate(), TypeError);
 });
 
+test("the login cooldown is stored before MAGMA is called", async () => {
+  let blockedDuringLogin;
+  const fetch = async (url, init) => {
+    blockedDuringLogin = (await readTokenState(db))?.login_blocked_until;
+    return globalThis.fetch(url, init);
+  };
+  const tokens = createMagmaTokenManager({ config: liveConfig(), db, fetch, now });
+
+  assert.equal(await tokens.getToken(), "tok-1");
+  assert.equal(blockedDuringLogin?.getTime(), t + 60 * MINUTE);
+});
+
+test("expired_at with a time zone offset is parsed as given", async () => {
+  fake.setResponse(200, { token: "tok-x", expired_at: "2028-04-09T07:00:00+07:00" });
+
+  await manager().getToken();
+
+  assert.equal((await readTokenState(db)).expired_at.toISOString(), "2028-04-09T00:00:00.000Z");
+});
+
 test("MAGMA 429 sets the cooldown from Retry-After", async () => {
   fake.setResponse(429, { message: "Too Many Attempts." }, { "Retry-After": "120" });
   const tokens = manager();

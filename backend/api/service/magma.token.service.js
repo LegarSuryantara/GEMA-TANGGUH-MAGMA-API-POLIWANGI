@@ -27,10 +27,14 @@ class MagmaError extends Error {
   }
 }
 
-// "2028-04-09 00:00:00" (UTC) → Date. Kosong/tidak valid → null (tanpa batas).
+// "2028-04-09 00:00:00" (UTC, format MAGMA) → Date. Bila MAGMA mengirim zona sendiri
+// (Z atau +07:00), zona itu yang dipakai. Kosong/tidak valid → null (tanpa batas: token tetap
+// dipakai sampai MAGMA menolaknya, lalu invalidate() memicu login ulang).
 function parseExpiredAt(value) {
   if (!value) return null;
-  const date = new Date(`${String(value).replace(" ", "T")}Z`);
+  const text = String(value).trim().replace(" ", "T");
+  const hasZone = /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(text);
+  const date = new Date(hasZone ? text : `${text}Z`);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -81,6 +85,10 @@ function createMagmaTokenManager({ config, db, fetch = globalThis.fetch, now = D
     const url =
       `${baseUrl.replace(/\/+$/, "")}/api/login/stakeholder` +
       `?app_id=${encodeURIComponent(appId)}&secret_key=${encodeURIComponent(secretKey)}`;
+
+    // Jeda dicatat SEBELUM login dikirim: bila proses mati di tengah login (mis. restart nodemon),
+    // start berikutnya tidak login ulang dan terkena 429 MAGMA. Hasil login menimpa jeda ini.
+    await blockLogin(LOGIN_COOLDOWN_MS);
 
     let res;
     try {
