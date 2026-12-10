@@ -20,6 +20,7 @@ const schema = Joi.object({
   MAGMA_BASE_URL: Joi.string().uri({ scheme: ["https", "http"] }).required(),
   MAGMA_APP_ID: optionalWhenFixture,
   MAGMA_SECRET_KEY: optionalWhenFixture,
+  VOLUNTEER_REQUIRE_VERIFICATION: Joi.boolean().truthy("1").falsy("0").default(true),
 }).unknown(true);
 
 function loadConfig(env = process.env) {
@@ -39,6 +40,7 @@ function loadConfig(env = process.env) {
     },
     jwt: { secret: value.JWT_SECRET, expiresIn: value.JWT_EXPIRE },
     database: { url: value.DATABASE_URL },
+    volunteerRequireVerification: value.VOLUNTEER_REQUIRE_VERIFICATION,
     magma: {
       mode: value.MAGMA_MODE,
       baseUrl: value.MAGMA_BASE_URL,

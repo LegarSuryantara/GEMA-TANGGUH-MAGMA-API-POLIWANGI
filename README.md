@@ -113,26 +113,33 @@ Semua path relatif terhadap `VITE_API_BASE_URL`. Respons error disarankan memaka
 | `login` | `POST /api/auth/login` |
 | `register` | `POST /api/auth/register` |
 
-Body login: `{ "email": "...", "password": "..." }`  
-Body register: `{ "nama": "...", "email": "...", "password": "...", "peran?": "WARGA" | "RELAWAN_ADMIN" }`
+Body login: `{ "email": "...", "password": "...", "role?": "warga" | "relawan" }`
+(bila `role` dikirim dan berbeda dengan peran akun → `403`, mis. "Akun ini terdaftar sebagai warga, bukan relawan.")  
+Body register: `{ "name": "...", "email": "...", "password": "...", "role?": "warga" | "relawan", "phone?": "...", "region?": "..." }`
+(password minimal 8 karakter; `role` default `warga`)
 
-Respons:
+Respons sukses (register `201`, login `200`):
 
 ```json
 {
+  "message": "Berhasil masuk.",
   "token": "<jwt-sesi-pengguna>",
   "tokenType": "Bearer",
   "expiresIn": 3600,
   "user": {
-    "id": "usr-...",
-    "nama": "...",
+    "id": 1,
+    "name": "...",
     "email": "...",
-    "peran": "WARGA",
-    "telepon": "...",
-    "wilayah": "..."
+    "role": "warga",
+    "isVerified": true,
+    "phone": null,
+    "region": null
   }
 }
 ```
+
+Relawan baru mendapat `isVerified: false` sampai diverifikasi relawan lain (bila `VOLUNTEER_REQUIRE_VERIFICATION=1`).
+Error: `400` input tidak valid, `401` email/kata sandi salah, `403` peran yang dipilih saat login tidak cocok, `409` email sudah terdaftar — semuanya `{ "message": "..." }`.
 
 ### Bencana
 
