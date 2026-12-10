@@ -1,0 +1,53 @@
+# GEMA-TANGGUH — jalankan seluruh sistem dalam satu perintah (server demo atau "Mode Posko"
+# di laptop balai desa tanpa internet). Nilai DB diambil dari backend/.env:
+#
+#   docker compose --env-file backend/.env up -d --build
+#
+# Buka http://localhost:8080 (frontend) — /api diteruskan ke backend.
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-gema_tangguh}
+      MYSQL_USER: ${DB_USER:-gema}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di backend/.env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      NODE_ENV: production
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8084:8084"
+    volumes:
+      - uploads:/app/uploads
+      - ./backend/tiles:/app/tiles:ro
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  db_data:
+  uploads:

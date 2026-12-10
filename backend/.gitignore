@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.*
+!default.env
+uploads/
+tiles/*.pmtiles
+coverage/
+*.log
