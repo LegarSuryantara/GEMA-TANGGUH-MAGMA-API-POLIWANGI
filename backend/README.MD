@@ -4,8 +4,12 @@ Backend untuk MAGMA API Hackathon 2026: agregator API MAGMA Indonesia (PVMBG) da
 
 > **GEMA-TANGGUH bukan kanal peringatan resmi PVMBG.**
 
-Status: server Express dasar (`GET /api/health`), validasi `.env`, dan autentikasi
-(`POST /api/auth/register`, `POST /api/auth/login`, middleware `verifyToken` & `requireRole`).
+Status: server Express dasar (`GET /api/health`), validasi `.env`, autentikasi
+(`POST /api/auth/register`, `POST /api/auth/login`, middleware `verifyToken` & `requireRole`),
+token MAGMA, pemantau MAGMA latar belakang, dan `GET /api/magma/hazards`.
+
+Request untuk Apidog: `apidog/gema-tangguh.openapi.json` (Import → OpenAPI/Swagger; variabel `baseUrl`,
+default `http://localhost:8084`). Setiap endpoint baru ditambahkan ke file ini.
 
 ## Menjalankan
 
@@ -40,6 +44,28 @@ Akun demo (password publik, hanya untuk demo):
 ```js
 router.get("/antrean", verifyToken(deps), requireRole("relawan"), handler);
 ```
+
+## Data bahaya MAGMA
+
+- **Pemantau latar belakang** (`api/service/magma.poller.service.js`) berjalan 24 jam di proses server
+  (`npm run dev` / `npm start`), walau tidak ada pengunjung. Hasilnya di tabel `magma_cache`.
+
+  | Sumber | Endpoint MAGMA | Interval |
+  |---|---|---|
+  | `eruption` | `/api/v2/volcano/ven/latest` | 1 menit |
+  | `volcano-list` | `/api/v2/volcano/list` | 5 menit |
+  | `volcano-var` | `/api/v2/volcano/var` | 60 menit |
+  | `earthquake` | `/api/v2/earthquake-tsunami` | 15 menit |
+  | `ground-movement` | `/api/v2/ground-movement` | 30 menit |
+
+  Total ±1.900 panggilan/hari dari kuota 5.000. Restart melanjutkan dari `fetched_at` di DB.
+  MAGMA gagal → data lama tetap disajikan (`stale` menyusul setelah 3 × interval).
+- **`GET /api/magma/hazards`** (publik) hanya membaca cache: kategori `gunung`, `gempa`, `tsunami`,
+  `longsor`, masing-masing dengan `fetchedAt`, `stale`, `maxAgeSeconds`, dan waktu terbit PVMBG per item
+  (`levelSince`, `report.date`, `occurredAt`). Level disalin apa adanya dari MAGMA. 503 bila belum pernah ada data.
+- **Kejadian baru** (level naik/turun, letusan, gempa, gerakan tanah) dicatat di `magma_events`
+  sebagai sumber notifikasi berikutnya. Data pertama hanya jadi pembanding (tanpa kejadian).
+- `MAGMA_MODE=fixture` membaca `api/fixtures/magma/*.json` (tanpa token, tanpa kuota).
 
 ## Stack
 

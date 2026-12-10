@@ -1,0 +1,77 @@
+// Client MAGMA Geohazard API (/api/v2, wajib Bearer token).
+//
+// Mode fixture: membaca api/fixtures/magma/<path>.json, tanpa token dan tanpa kuota.
+// Mode live: GET {MAGMA_BASE_URL}{path}. Token ditolak (401/403) → token itu dibuang lewat
+// tokens.invalidate(token) lalu dicoba sekali lagi dengan token baru.
+//
+// Tidak ada pesan, log, atau error yang memuat token atau header Authorization.
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { MagmaError } = require("./magma.token.service");
+
+const FIXTURE_DIR = path.join(__dirname, "..", "fixtures", "magma");
+const REQUEST_TIMEOUT_MS = 10 * 1000;
+const DEFAULT_RETRY_AFTER_SECONDS = 60;
+// Path MAGMA yang sah: /api/v2/ diikuti huruf, angka, strip, dan garis miring.
+const FIXTURE_PATH = /^\/api\/(v2(?:\/[a-z0-9-]+)+)$/;
+
+function parseRetryAfter(header) {
+  const seconds = Number(header);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : DEFAULT_RETRY_AFTER_SECONDS;
+}
+
+async function readFixture(apiPath) {
+  const match = FIXTURE_PATH.exec(apiPath);
+  if (!match) throw new MagmaError(404, "Fixture MAGMA tidak ditemukan.");
+  try {
+    const text = await fs.readFile(path.join(FIXTURE_DIR, `${match[1].replaceAll("/", "_")}.json`), "utf8");
+    return JSON.parse(text);
+  } catch {
+    throw new MagmaError(404, "Fixture MAGMA tidak ditemukan.");
+  }
+}
+
+function createMagmaClient({ config, tokens, fetch = globalThis.fetch }) {
+  const { mode, baseUrl } = config.magma;
+
+  async function request(apiPath, token) {
+    try {
+      return await fetch(`${baseUrl}${apiPath}`, {
+        headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch {
+      // Error asli sengaja tidak dilampirkan (cause) agar tidak ada detail request yang bocor.
+      throw new MagmaError(503, "Tidak dapat terhubung ke MAGMA.");
+    }
+  }
+
+  async function get(apiPath) {
+    if (mode === "fixture") return readFixture(apiPath);
+
+    let token = await tokens.getToken();
+    let res = await request(apiPath, token);
+    if (res.status === 401 || res.status === 403) {
+      await tokens.invalidate(token);
+      token = await tokens.getToken();
+      res = await request(apiPath, token);
+      if (res.status === 401 || res.status === 403) {
+        throw new MagmaError(502, `MAGMA menolak token (HTTP ${res.status}).`);
+      }
+    }
+    if (res.status === 429) {
+      throw new MagmaError(429, "Kuota MAGMA habis sementara.", parseRetryAfter(res.headers.get("retry-after")));
+    }
+    if (!res.ok) throw new MagmaError(502, `MAGMA bermasalah (HTTP ${res.status}).`);
+
+    try {
+      return await res.json();
+    } catch {
+      throw new MagmaError(502, "Respons MAGMA bukan JSON.");
+    }
+  }
+
+  return { get };
+}
+
+module.exports = { createMagmaClient };
