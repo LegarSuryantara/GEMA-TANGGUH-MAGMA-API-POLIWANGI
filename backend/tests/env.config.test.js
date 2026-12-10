@@ -58,7 +58,9 @@ test("loadConfig requires MAGMA credentials in live mode", () => {
 });
 
 test("loadConfig accepts live mode with MAGMA credentials", () => {
-  const config = loadConfig(validEnv({ MAGMA_MODE: "live", MAGMA_APP_ID: "app", MAGMA_SECRET_KEY: "key" }));
+  const config = loadConfig(
+    validEnv({ MAGMA_MODE: "live", MAGMA_APP_ID: "app", MAGMA_SECRET_KEY: "key", APP_DATA_KEY: "ab".repeat(32) }),
+  );
   assert.equal(config.magma.appId, "app");
   assert.equal(config.magma.secretKey, "key");
 });
@@ -67,6 +69,32 @@ test("loadConfig reads VOLUNTEER_REQUIRE_VERIFICATION", () => {
   assert.equal(loadConfig(validEnv({ VOLUNTEER_REQUIRE_VERIFICATION: "0" })).volunteerRequireVerification, false);
   assert.equal(loadConfig(validEnv({ VOLUNTEER_REQUIRE_VERIFICATION: "1" })).volunteerRequireVerification, true);
   assert.equal(loadConfig(validEnv()).volunteerRequireVerification, true);
+});
+
+const DATA_KEY = "ab".repeat(32);
+
+test("loadConfig requires APP_DATA_KEY in live mode", () => {
+  const env = validEnv({ MAGMA_MODE: "live", MAGMA_APP_ID: "app", MAGMA_SECRET_KEY: "key", APP_DATA_KEY: "" });
+  assert.throws(() => loadConfig(env), /APP_DATA_KEY/);
+});
+
+test("loadConfig rejects an APP_DATA_KEY that is not 64 hex", () => {
+  assert.throws(() => loadConfig(validEnv({ APP_DATA_KEY: "zz".repeat(32) })), /APP_DATA_KEY/);
+  assert.throws(() => loadConfig(validEnv({ APP_DATA_KEY: "ab".repeat(31) })), /APP_DATA_KEY/);
+  assert.throws(() => loadConfig(validEnv({ APP_DATA_KEY: "kunci-bocor-123" })), (err) => {
+    assert.doesNotMatch(err.message, /kunci-bocor-123/);
+    return true;
+  });
+});
+
+test("loadConfig exposes dataKey and magma.token", () => {
+  const config = loadConfig(validEnv({ APP_DATA_KEY: DATA_KEY, MAGMA_TOKEN: "tok-env" }));
+  assert.equal(config.dataKey, DATA_KEY);
+  assert.equal(config.magma.token, "tok-env");
+
+  const empty = loadConfig(validEnv());
+  assert.equal(empty.dataKey, "");
+  assert.equal(empty.magma.token, "");
 });
 
 test("parseDatabaseUrl splits the URL and decodes credentials", () => {

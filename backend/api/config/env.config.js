@@ -20,6 +20,14 @@ const schema = Joi.object({
   MAGMA_BASE_URL: Joi.string().uri({ scheme: ["https", "http"] }).required(),
   MAGMA_APP_ID: optionalWhenFixture,
   MAGMA_SECRET_KEY: optionalWhenFixture,
+  // Token MAGMA yang sudah didapat sebelumnya (opsional): dipakai tanpa login.
+  MAGMA_TOKEN: Joi.string().allow("").default(""),
+  // Kunci AES-256-GCM (64 hex) untuk token MAGMA & data pribadi. Wajib di mode live.
+  APP_DATA_KEY: Joi.when("MAGMA_MODE", {
+    is: "live",
+    then: Joi.string().pattern(/^[0-9a-fA-F]{64}$/).required(),
+    otherwise: Joi.string().pattern(/^[0-9a-fA-F]{64}$/).allow("").default(""),
+  }).messages({ "string.pattern.base": "APP_DATA_KEY harus 64 karakter hex" }),
   VOLUNTEER_REQUIRE_VERIFICATION: Joi.boolean().truthy("1").falsy("0").default(true),
 }).unknown(true);
 
@@ -41,11 +49,13 @@ function loadConfig(env = process.env) {
     jwt: { secret: value.JWT_SECRET, expiresIn: value.JWT_EXPIRE },
     database: { url: value.DATABASE_URL },
     volunteerRequireVerification: value.VOLUNTEER_REQUIRE_VERIFICATION,
+    dataKey: value.APP_DATA_KEY,
     magma: {
       mode: value.MAGMA_MODE,
       baseUrl: value.MAGMA_BASE_URL,
       appId: value.MAGMA_APP_ID,
       secretKey: value.MAGMA_SECRET_KEY,
+      token: value.MAGMA_TOKEN,
     },
   };
 }
