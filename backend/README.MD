@@ -4,7 +4,42 @@ Backend untuk MAGMA API Hackathon 2026: agregator API MAGMA Indonesia (PVMBG) da
 
 > **GEMA-TANGGUH bukan kanal peringatan resmi PVMBG.**
 
-Status: server Express dasar (`GET /api/health`) + validasi konfigurasi `.env`.
+Status: server Express dasar (`GET /api/health`), validasi `.env`, dan autentikasi
+(`POST /api/auth/register`, `POST /api/auth/login`, middleware `verifyToken` & `requireRole`).
+
+## Menjalankan
+
+```powershell
+copy .env.example .env      # lalu isi JWT_SECRET & DATABASE_URL
+npm install
+npx knex migrate:latest
+npx knex seed:run           # akun demo (aman diulang)
+npm run dev
+```
+
+Akun demo (password publik, hanya untuk demo):
+
+| Peran | Email | Kata sandi |
+|---|---|---|
+| `warga` | `warga@demo.id` | `warga123` |
+| `relawan` (sudah terverifikasi) | `relawan@demo.id` | `relawan123` |
+
+`npm test` butuh MySQL yang berjalan: tes memakai database `<nama DB di DATABASE_URL>_test`
+(dibuat otomatis bila belum ada) dan mengosongkan tabelnya setiap tes.
+
+## Autentikasi & peran
+
+- Peran: `warga` | `relawan`. Token JWT (HS256) berisi `{ userId, role }`, berlaku `JWT_EXPIRE` detik.
+- `verifyToken({ config, db })` — wajib header `Authorization: Bearer <token>`; user dibaca ulang dari DB
+  lalu disimpan di `req.user`. 401 bila token tidak ada/tidak valid/kedaluwarsa atau user sudah dihapus.
+- `requireRole("relawan")` — dipasang setelah `verifyToken`; 403 bila peran tidak cocok.
+  ⚠️ Siapa pun bisa mendaftar sebagai relawan, dan `requireRole` **tidak** mengecek `isVerified`.
+  Endpoint data kelompok rentan wajib memakai middleware verifikasi relawan (tugas berikutnya), bukan `requireRole` saja.
+- Validasi password: 8–128 karakter, tetapi bcrypt hanya memakai 72 byte pertama.
+
+```js
+router.get("/antrean", verifyToken(deps), requireRole("relawan"), handler);
+```
 
 ## Stack
 

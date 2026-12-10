@@ -63,6 +63,12 @@ test("loadConfig accepts live mode with MAGMA credentials", () => {
   assert.equal(config.magma.secretKey, "key");
 });
 
+test("loadConfig reads VOLUNTEER_REQUIRE_VERIFICATION", () => {
+  assert.equal(loadConfig(validEnv({ VOLUNTEER_REQUIRE_VERIFICATION: "0" })).volunteerRequireVerification, false);
+  assert.equal(loadConfig(validEnv({ VOLUNTEER_REQUIRE_VERIFICATION: "1" })).volunteerRequireVerification, true);
+  assert.equal(loadConfig(validEnv()).volunteerRequireVerification, true);
+});
+
 test("parseDatabaseUrl splits the URL and decodes credentials", () => {
   assert.deepEqual(parseDatabaseUrl("mysql://gema:p%40ss%3Aw0rd@db:3307/gema_tangguh"), {
     host: "db",
