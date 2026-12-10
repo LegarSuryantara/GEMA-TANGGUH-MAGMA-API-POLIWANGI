@@ -8,9 +8,6 @@ Status: server Express dasar (`GET /api/health`), validasi `.env`, autentikasi
 (`POST /api/auth/register`, `POST /api/auth/login`, middleware `verifyToken` & `requireRole`),
 token MAGMA, pemantau MAGMA latar belakang, dan `GET /api/magma/hazards`.
 
-Request untuk Apidog: `apidog/gema-tangguh.openapi.json` (Import → OpenAPI/Swagger; variabel `baseUrl`,
-default `http://localhost:8084`). Setiap endpoint baru ditambahkan ke file ini.
-
 ## Menjalankan
 
 ```powershell
