@@ -4,7 +4,7 @@ Backend untuk MAGMA API Hackathon 2026: agregator API MAGMA Indonesia (PVMBG) da
 
 > **GEMA-TANGGUH bukan kanal peringatan resmi PVMBG.**
 
-Status: **kerangka folder**, belum ada logika.
+Status: server Express dasar (`GET /api/health`) + validasi konfigurasi `.env`.
 
 ## Stack
 
@@ -14,9 +14,9 @@ Node.js 22 · Express 5 · MySQL 8 (Knex, tanpa ORM) · JWT · Joi
 
 ```text
 backend/
-├─ app.js                    # entry point (belum dibuat)
+├─ app.js                    # entry point (Express + helmet + cors)
 ├─ knexfile.js               # konfigurasi koneksi DB untuk app & CLI migrasi
-├─ default.env               # template .env (tanpa rahasia)
+├─ .env.example              # template .env (tanpa rahasia)
 ├─ database/
 │  ├─ migrations/            # definisi tabel (1 file per tabel)
 │  └─ seeds/                 # data demo
@@ -42,4 +42,4 @@ Alur: **routes → controller → service / database → MySQL**. Hanya layanan 
 - Path API dan nama field JSON mengikuti kontrak frontend (README frontend bagian 6).
 - Pola nama file: `name.routes.js`, `name.controller.js`, `name.database.js`, `name.service.js`, `name.helper.js`, `name.middleware.js`.
 - Skema DB hanya diubah lewat migrasi (`npx knex migrate:make <name>`).
-- Kredensial MAGMA, token, dan password hanya di `.env` (salin dari `default.env`). Jangan commit `.env`.
+- Kredensial MAGMA, token, dan password hanya di `.env` (salin dari `.env.example`). Jangan commit `.env`.
