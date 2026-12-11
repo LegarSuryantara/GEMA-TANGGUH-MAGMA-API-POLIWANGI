@@ -1,69 +1,67 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useApp } from "../context/AppContext.jsx";
 import { HAZARD_DATA } from "../data/hazards.js";
-import { useApp } from "../state/AppContext.jsx";
-import NotificationBanner from "../components/home/NotificationBanner.jsx";
-import HazardTabs from "../components/home/HazardTabs.jsx";
-import StatusCard from "../components/home/StatusCard.jsx";
-import AntiHoaksCard from "../components/home/AntiHoaksCard.jsx";
-import LocationCard from "../components/home/LocationCard.jsx";
-import MapPanel from "../components/home/MapPanel.jsx";
-import LaporModal from "../components/home/LaporModal.jsx";
-import { WarningIcon } from "../components/icons/Icons.jsx";
+import NotificationBanner from "../components/beranda/NotificationBanner.jsx";
+import HazardTabs from "../components/beranda/HazardTabs.jsx";
+import HazardStatusCard from "../components/beranda/HazardStatusCard.jsx";
+import AntiHoaksCard from "../components/beranda/AntiHoaksCard.jsx";
+import LocationCard from "../components/beranda/LocationCard.jsx";
+import SosCard from "../components/beranda/SosCard.jsx";
+import LiveInstrumentCard from "../components/beranda/LiveInstrumentCard.jsx";
+import ProtocolCard from "../components/beranda/ProtocolCard.jsx";
+import Disclaimer from "../components/beranda/Disclaimer.jsx";
+import MapPanel from "../components/beranda/MapPanel.jsx";
+import LaporModal from "../components/modals/LaporModal.jsx";
 
 export default function BerandaWarga() {
-  const [activeTab, setActiveTab] = useState("gunung");
-  const [hazardKey, setHazardKey] = useState("gunung");
-  const [focusSignal, setFocusSignal] = useState(0);
+  const { hazard, setHazard, mapLayers, toggleMapLayer, showToast } = useApp();
   const [laporOpen, setLaporOpen] = useState(false);
-  const { shelters, reports, offlineQueueCount } = useApp();
+  const mapRef = useRef(null);
+  const closeLapor = useCallback(() => setLaporOpen(false), []);
 
-  // Tab hoaks hanya mengganti kartu status; peta tetap memakai hazard terakhir.
-  const selectTab = (key) => {
-    setActiveTab(key);
-    if (key !== "hoaks") setHazardKey(key);
+  const focusRoute = () => {
+    if (!mapLayers.jalur) toggleMapLayer("jalur");
+    mapRef.current?.flyToRoute();
+    showToast("Menampilkan rute tercepat ke Balai Desa (Jalur Aman)");
   };
 
-  const hazard = HAZARD_DATA[hazardKey];
+return (
+  <section className="max-w-[1320px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4">
+    <NotificationBanner />
+    <HazardTabs active={hazard} onChange={setHazard} />
 
-  return (
-    <section className="max-w-[1320px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4">
-      <NotificationBanner />
-      <HazardTabs activeId={activeTab} onChange={selectTab} />
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-4 flex flex-col gap-3.5">
-          {activeTab === "hoaks" ? (
-            <AntiHoaksCard />
-          ) : (
-            <StatusCard hazard={hazard} />
-          )}
-
-          <LocationCard onFocusRoute={() => setFocusSignal((n) => n + 1)} />
-
-          <div className="rounded-xl bg-[#f4f6f8] border border-slate-200/80 px-4 py-3 flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
-            <WarningIcon
-              size={16}
-              className="text-[#d97706] shrink-0 mt-0.5"
-            />
-            <span>
-              Aplikasi ini merupakan sistem pendukung kesiapsiagaan komunitas
-              dan bukan merupakan kanal peringatan resmi PVMBG.
-            </span>
-          </div>
-        </div>
-
-        <div className="lg:col-span-8 flex">
-          <MapPanel
-            shelters={shelters}
-            reports={reports}
-            onReport={() => setLaporOpen(true)}
-            queueCount={offlineQueueCount}
-            focusSignal={focusSignal}
-          />
-        </div>
+      {/* Map - Full Width */}
+      <div className="lg:col-span-12">
+        <MapPanel
+          ref={mapRef}
+          onOpenLapor={() => setLaporOpen(true)}
+        />
       </div>
 
-      {laporOpen && <LaporModal onClose={() => setLaporOpen(false)} />}
-    </section>
-  );
+      {/* Cards - Sejajar dengan Map */}
+      <div className="lg:col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        {hazard === "hoaks" ? (
+          <AntiHoaksCard />
+        ) : (
+          <HazardStatusCard data={HAZARD_DATA[hazard]} />
+        )}
+
+        <ProtocolCard />
+        <LocationCard onFocusRoute={focusRoute} />
+        <SosCard />
+      </div>
+
+      {/* Disclaimer - Full Width */}
+      <div className="lg:col-span-12">
+        <Disclaimer />
+      </div>
+
+    </div>
+
+    <LaporModal open={laporOpen} onClose={closeLapor} />
+  </section>
+);
+  
 }

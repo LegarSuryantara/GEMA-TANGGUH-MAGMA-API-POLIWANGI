@@ -96,6 +96,12 @@ export const MAP_LAYERS = [
   { id: "jalur", label: "Jalur & Titik Kumpul Desa" },
 ];
 
+// Tombol filter layer peta (dipakai MapPanel).
+export const MAP_LAYER_BUTTONS = MAP_LAYERS.map(({ id, label }) => ({
+  key: id,
+  label,
+}));
+
 export const TECH_INFO = {
   koordinat: "-8.1258, 114.0422",
   puncak: "3.332 mdpl",

@@ -1,17 +1,5 @@
 // HTML untuk marker Leaflet (divIcon), dipakai peta warga & peta relawan.
-
-const escapeHtml = (value) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (char) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      })[char]
-  );
+import { escapeHtml } from "./escapeHtml.js";
 
 export function volcanoIconHtml() {
   return `
