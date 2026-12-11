@@ -38,7 +38,7 @@ function createApp(config, db, deps = {}) {
   app.use("/api/magma", createMagmaRouter({ config, db }));
   app.use("/api/notifications", createNotificationRouter(depsWithClient));
   app.use("/api/shelters", createShelterRouter({ config, db }));
-  app.use("/api/residents", createResidentRouter({ config, db }));
+  app.use("/api/residents", createResidentRouter({ config, db, magmaClient }));
   app.use("/api/reports", createReportRouter({ config, db }));
   app.get(
     "/api/dasbor/summary",

@@ -64,4 +64,6 @@ const requireVerifiedRelawan = ({ config } = {}) => (req, res, next) => {
   next();
 };
 
-module.exports = { verifyToken, optionalToken, requireRole, requireVerifiedRelawan };
+const requireVerifiedVolunteer = requireVerifiedRelawan;
+
+module.exports = { verifyToken, optionalToken, requireRole, requireVerifiedRelawan, requireVerifiedVolunteer };

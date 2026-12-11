@@ -191,4 +191,16 @@ const servePhoto = ({ config }) => async (req, res) => {
   res.send(buffer);
 };
 
-module.exports = { list, create, syncBatch, verify, servePhoto };
+const { syncFieldReports } = require("../service/reportSync.service");
+
+const sync =
+  ({ db }) =>
+  async (req, res) => {
+    const result = await syncFieldReports(db, {
+      body: req.body,
+      reporterId: req.user.id,
+    });
+    res.json(result);
+  };
+
+module.exports = { list, create, syncBatch, verify, servePhoto, sync };
