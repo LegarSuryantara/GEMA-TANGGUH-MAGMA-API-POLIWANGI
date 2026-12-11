@@ -38,7 +38,7 @@ export default function EvacueeCard({ resident, onAdvance }) {
 
   return (
     <div
-      className={`rounded-xl border border-slate-200/90 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-slate-300/90 transition-colors ${
+      className={`rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-slate-300/90 transition-colors ${
         status === "done" ? "opacity-75" : ""
       }`}
     >

@@ -1,6 +1,4 @@
-export default function Footer({ active = "warga" }) {
-  const centered = active === "login";
-
+export default function Footer({ centered = false }) {
   return (
     <footer className="w-full border-t border-slate-200/80 bg-[#f1f4f7] text-xs text-slate-600 py-3 px-4 sm:px-6">
       <div

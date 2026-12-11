@@ -6,10 +6,21 @@ const NAV = [
   { id: "relawan", label: "Dasbor Relawan", href: "#/relawan" },
 ];
 
-export default function Header({ active = "warga", backHref = "#/" }) {
-  const { offline, toggleOffline } = useApp();
-  const isAuth = active === "login";
-  const authHref = isAuth ? backHref : "#/login";
+const VIEW_ACTIVE = { beranda: "warga", dasbor: "relawan" };
+
+export default function Header({ view = "beranda", onToggleAuth }) {
+  const { offline, toggleOffline, sos } = useApp();
+  const isAuth = view === "auth";
+  const active = VIEW_ACTIVE[view];
+  const authHref = isAuth ? "#/" : "#/masuk";
+  const sosBaru = sos.status === "menunggu";
+
+  // Tombol auth memakai router bila handler tersedia; href tetap ada untuk aksesibilitas.
+  const handleAuthClick = (event) => {
+    if (!onToggleAuth) return;
+    event.preventDefault();
+    onToggleAuth();
+  };
 
   return (
     <header className="sticky top-0 z-30 bg-white border-b border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
@@ -68,6 +79,11 @@ export default function Header({ active = "warga", backHref = "#/" }) {
               }`}
             >
               {item.label}
+              {item.id === "relawan" && sosBaru && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-[#dc2626] text-white text-[11px] font-bold">
+                  1 SOS baru
+                </span>
+              )}
             </a>
           ))}
         </nav>
@@ -75,6 +91,7 @@ export default function Header({ active = "warga", backHref = "#/" }) {
         <div className="flex items-center gap-2">
           <a
             href={authHref}
+            onClick={handleAuthClick}
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/80 transition-colors border border-slate-200/80"
           >
             <UserIcon size={14} />
@@ -101,16 +118,6 @@ export default function Header({ active = "warga", backHref = "#/" }) {
             </span>
           </button>
         </div>
-      </div>
-
-      <div className="sm:hidden border-t border-slate-100 px-4 py-1.5 flex items-center justify-between bg-slate-50/70 text-xs">
-        <span className="text-slate-500">Pratinjau GEMA-TANGGUH</span>
-        <a
-          href={authHref}
-          className="font-medium text-[#129460] hover:underline"
-        >
-          {isAuth ? "Kembali ke Aplikasi" : "Buka Masuk / Daftar"}
-        </a>
       </div>
     </header>
   );
