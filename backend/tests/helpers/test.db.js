@@ -15,7 +15,13 @@ async function setupTestDb() {
   const { database, ...server } = connection;
   assertTestDatabase(database);
 
-  const conn = await mysql.createConnection({ host: server.host, port: server.port, user: server.user, password: server.password });
+  const conn = await mysql.createConnection({
+    host: server.host,
+    port: server.port,
+    user: server.user,
+    password: server.password,
+    ...(server.ssl ? { ssl: server.ssl } : {}),
+  });
   try {
     await conn.query("CREATE DATABASE IF NOT EXISTS ?? CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci", [database]);
   } finally {
@@ -29,7 +35,17 @@ async function setupTestDb() {
 
 // TRUNCATE ditolak MySQL untuk tabel yang dirujuk foreign key: matikan pemeriksaan FK di satu
 // koneksi (transaksi) selama pengosongan.
-const TABLES = ["push_deliveries", "push_subscriptions", "users", "magma_token", "magma_cache", "magma_events"];
+const TABLES = [
+  "vulnerable_residents",
+  "field_reports",
+  "shelters",
+  "push_deliveries",
+  "push_subscriptions",
+  "users",
+  "magma_token",
+  "magma_cache",
+  "magma_events",
+];
 
 async function truncateTables(db) {
   await db.transaction(async (trx) => {

@@ -1,0 +1,55 @@
+# Blueprint Deployment HTTPS (Render + Aiven MySQL) — Tugas Deployment Alief
+# Seluruh trafik publik disajikan di atas HTTPS otomatis oleh Render; frontend tidak pernah
+# memanggil API MAGMA secara langsung (hanya ke backend GEMA-TANGGUH).
+services:
+  - type: web
+    name: gema-tangguh-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npx knex migrate:latest && node app.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_PORT
+        value: 8084
+      - key: APP_CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: "1"
+      - key: DATABASE_SSL_REJECT_UNAUTHORIZED
+        value: "0"
+      - key: MAGMA_MODE
+        value: live
+      - key: MAGMA_BASE_URL
+        value: https://vsi.esdm.go.id/data
+      - key: MAGMA_APP_ID
+        sync: false
+      - key: MAGMA_SECRET_KEY
+        sync: false
+      - key: APP_DATA_KEY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:admin@gema-tangguh.id
+
+  - type: web
+    name: gema-tangguh-frontend
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_USE_MOCK
+        value: "false"
+      - key: VITE_API_BASE_URL
+        sync: false
+      - key: VITE_VAPID_PUBLIC_KEY
+        sync: false

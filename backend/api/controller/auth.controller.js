@@ -3,7 +3,14 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const Joi = require("joi");
 const { HttpError } = require("../helpers/http.error.helper");
-const { findUserByEmail, createUser, touchLastLogin, toPublicUser } = require("../database/user.database");
+const {
+  findUserByEmail,
+  createUser,
+  touchLastLogin,
+  listPendingVolunteers,
+  verifyVolunteerById,
+  toPublicUser,
+} = require("../database/user.database");
 
 const BCRYPT_COST = 10;
 // Dibandingkan saat email tidak terdaftar, agar waktu respons login sama
@@ -97,4 +104,21 @@ const login = ({ config, db }) => async (req, res) => {
   res.json({ message: "Berhasil masuk.", ...signSession(config, row) });
 };
 
-module.exports = { register, login, signSession };
+const me = () => (req, res) => {
+  res.json({ user: req.user });
+};
+
+const pendingVolunteers = ({ db }) => async (req, res) => {
+  const items = await listPendingVolunteers(db);
+  res.json({ items });
+};
+
+const verifyVolunteer = ({ db }) => async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, "ID relawan tidak valid.");
+  const user = await verifyVolunteerById(db, id);
+  if (!user) throw new HttpError(404, "Akun relawan tidak ditemukan.");
+  res.json({ message: "Relawan berhasil diverifikasi.", user });
+};
+
+module.exports = { register, login, me, pendingVolunteers, verifyVolunteer, signSession };

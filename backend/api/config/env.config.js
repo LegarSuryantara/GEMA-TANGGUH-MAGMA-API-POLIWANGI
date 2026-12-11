@@ -16,6 +16,9 @@ const schema = Joi.object({
   JWT_SECRET: Joi.string().min(32).required(),
   JWT_EXPIRE: Joi.number().integer().positive().default(3600),
   DATABASE_URL: Joi.string().uri({ scheme: ["mysql"] }).required(),
+  DATABASE_SSL: Joi.boolean().truthy("1").falsy("0").default(false),
+  DATABASE_SSL_REJECT_UNAUTHORIZED: Joi.boolean().truthy("1").falsy("0").default(true),
+  APP_UPLOAD_DIR: Joi.string().trim().min(1).max(200).default("uploads"),
   MAGMA_MODE: Joi.string().valid("fixture", "live").default("fixture"),
   MAGMA_BASE_URL: Joi.string().uri({ scheme: ["https", "http"] }).required(),
   MAGMA_APP_ID: optionalWhenFixture,
@@ -60,9 +63,13 @@ function loadConfig(env = process.env) {
     app: {
       port: value.APP_PORT,
       corsOrigins: value.APP_CORS_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean),
+      uploadDir: value.APP_UPLOAD_DIR,
     },
     jwt: { secret: value.JWT_SECRET, expiresIn: value.JWT_EXPIRE },
-    database: { url: value.DATABASE_URL },
+    database: {
+      url: value.DATABASE_URL,
+      ssl: value.DATABASE_SSL ? { rejectUnauthorized: value.DATABASE_SSL_REJECT_UNAUTHORIZED } : null,
+    },
     volunteerRequireVerification: value.VOLUNTEER_REQUIRE_VERIFICATION,
     dataKey: value.APP_DATA_KEY,
     magma: {
@@ -95,13 +102,20 @@ function parseDatabaseUrl(databaseUrl) {
   } catch {
     throw new Error("DATABASE_URL bukan URL yang valid (format: mysql://user:password@host:3306/database)");
   }
-  return {
+  const parsed = {
     host: url.hostname,
     port: Number(url.port || 3306),
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: decodeURIComponent(url.pathname.slice(1)),
   };
+  const sslParam = (url.searchParams.get("ssl-mode") || url.searchParams.get("ssl") || "").toUpperCase();
+  if (sslParam && sslParam !== "DISABLED" && sslParam !== "0" && sslParam !== "FALSE") {
+    parsed.ssl = {
+      rejectUnauthorized: sslParam !== "REQUIRED_NO_VERIFY" && process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== "0",
+    };
+  }
+  return parsed;
 }
 
 module.exports = { loadConfig, parseDatabaseUrl };

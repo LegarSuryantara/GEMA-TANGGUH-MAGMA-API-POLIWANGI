@@ -26,6 +26,23 @@ const verifyToken = ({ config, db }) => async (req, res, next) => {
   next();
 };
 
+const optionalToken = ({ config, db }) => async (req, res, next) => {
+  const header = req.headers.authorization || "";
+  if (!header.startsWith("Bearer ")) {
+    req.user = null;
+    return next();
+  }
+  let payload;
+  try {
+    payload = jwt.verify(header.slice(7), config.jwt.secret, { algorithms: ["HS256"] });
+  } catch {
+    payload = null;
+  }
+  const row = Number.isInteger(payload?.userId) ? await findUserById(db, payload.userId) : undefined;
+  req.user = row ? toPublicUser(row) : null;
+  next();
+};
+
 // Pasang setelah verifyToken. Contoh: requireRole("relawan").
 const requireRole = (...roles) => (req, res, next) => {
   if (!req.user || !roles.includes(req.user.role)) {
@@ -34,4 +51,17 @@ const requireRole = (...roles) => (req, res, next) => {
   next();
 };
 
-module.exports = { verifyToken, requireRole };
+// Pasang setelah verifyToken untuk data sensitif (kelompok rentan, moderasi, kelola posko).
+// Relawan yang belum diverifikasi ditolak bila VOLUNTEER_REQUIRE_VERIFICATION aktif.
+const requireVerifiedRelawan = ({ config } = {}) => (req, res, next) => {
+  if (!req.user || req.user.role !== "relawan") {
+    return deny(res, 403, "Anda tidak memiliki akses untuk fitur ini.");
+  }
+  const mustVerify = config?.volunteerRequireVerification ?? true;
+  if (mustVerify && !req.user.isVerified) {
+    return deny(res, 403, "Akun relawan Anda masih menunggu verifikasi relawan desa.");
+  }
+  next();
+};
+
+module.exports = { verifyToken, optionalToken, requireRole, requireVerifiedRelawan };
