@@ -1,27 +1,22 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { USE_MOCK } from "../lib/api.js";
-import { useApp } from "../state/AppContext.jsx";
-import ActionBoard from "../components/relawan/ActionBoard.jsx";
-import UnverifiedReports from "../components/relawan/UnverifiedReports.jsx";
-import ShelterMap from "../components/relawan/ShelterMap.jsx";
-import ShelterForm from "../components/relawan/ShelterForm.jsx";
+import { useApp } from "../context/AppContext.jsx";
+import BoardHeader from "../components/dasbor/BoardHeader.jsx";
+import KpiLogistics from "../components/dasbor/KpiLogistics.jsx";
+import SosRequestCard from "../components/dasbor/SosRequestCard.jsx";
+import ResidentList from "../components/dasbor/ResidentList.jsx";
+import UnverifiedReports from "../components/dasbor/UnverifiedReports.jsx";
+import TimelineSitrep from "../components/dasbor/TimelineSitrep.jsx";
+import RouteStatus from "../components/dasbor/RouteStatus.jsx";
+import AssetForm from "../components/dasbor/AssetForm.jsx";
+import RelawanMap from "../components/map/RelawanMap.jsx";
 import TambahModal from "../components/relawan/TambahModal.jsx";
 import { UserIcon, WarningIcon } from "../components/icons/Icons.jsx";
 
 export default function DasborRelawan() {
-  const {
-    user,
-    shelters,
-    residents,
-    reports,
-    dashboardSummary,
-    pendingVolunteers,
-    approveVolunteer,
-    advanceResident,
-    addShelter,
-    verifyReport,
-  } = useApp();
+  const { user, shelters, pendingVolunteers, approveVolunteer } = useApp();
   const [tambahOpen, setTambahOpen] = useState(false);
+  const closeTambah = useCallback(() => setTambahOpen(false), []);
 
   // Proteksi fungsi administrasi & data pribadi kelompok rentan (Ketentuan Teknis Bab 7.1 & UU PDP).
   if (!USE_MOCK && !user) {
@@ -40,7 +35,7 @@ export default function DasborRelawan() {
             <strong>Relawan Terverifikasi</strong>.
           </p>
           <a
-            href="#/login"
+            href="#/masuk"
             className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#169b65] hover:bg-[#118355] text-white text-sm font-semibold shadow-sm transition-colors"
           >
             Masuk sebagai Relawan
@@ -80,47 +75,6 @@ export default function DasborRelawan() {
 
   return (
     <section className="max-w-[1320px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
-      {dashboardSummary && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="bg-white rounded-xl border border-slate-200/90 px-4 py-3">
-            <div className="text-xs text-slate-500">Warga Kelompok Rentan</div>
-            <div className="text-xl font-bold text-[#17212f] mt-0.5">
-              {dashboardSummary.totalResidents} Jiwa
-            </div>
-            <div className="text-[11px] text-amber-700 font-medium">
-              {dashboardSummary.pendingResidents} menunggu jemput
-            </div>
-          </div>
-          <div className="bg-white rounded-xl border border-slate-200/90 px-4 py-3">
-            <div className="text-xs text-slate-500">Selesai Dievakuasi</div>
-            <div className="text-xl font-bold text-[#0f7d52] mt-0.5">
-              {dashboardSummary.evacuatedResidents} Jiwa
-            </div>
-            <div className="text-[11px] text-slate-500">
-              {dashboardSummary.inProgressResidents} sedang dijemput
-            </div>
-          </div>
-          <div className="bg-white rounded-xl border border-slate-200/90 px-4 py-3">
-            <div className="text-xs text-slate-500">Okupansi Posko Desa</div>
-            <div className="text-xl font-bold text-[#17212f] mt-0.5">
-              {dashboardSummary.totalShelterOccupied}/{dashboardSummary.totalShelterCapacity}
-            </div>
-            <div className="text-[11px] text-emerald-700 font-medium">
-              Sisa kuota: {dashboardSummary.availableShelterCapacity} jiwa
-            </div>
-          </div>
-          <div className="bg-white rounded-xl border border-slate-200/90 px-4 py-3">
-            <div className="text-xs text-slate-500">Moderasi Laporan Warga</div>
-            <div className="text-xl font-bold text-[#17212f] mt-0.5">
-              {dashboardSummary.pendingReports} Antrean
-            </div>
-            <div className="text-[11px] text-slate-500">
-              {dashboardSummary.verifiedReports} laporan terverifikasi
-            </div>
-          </div>
-        </div>
-      )}
-
       {pendingVolunteers.length > 0 && (
         <div className="bg-amber-50/90 rounded-2xl border border-amber-200 p-4 space-y-2.5">
           <div className="text-xs font-bold uppercase tracking-wider text-amber-900">
@@ -155,22 +109,26 @@ export default function DasborRelawan() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 flex flex-col gap-4">
-          <ActionBoard
-            shelters={shelters}
-            residents={residents}
-            onAdvance={advanceResident}
-            onAdd={() => setTambahOpen(true)}
-          />
-          <UnverifiedReports reports={reports} onVerify={verifyReport} />
+          <BoardHeader onAdd={() => setTambahOpen(true)} />
+          <KpiLogistics />
+          <SosRequestCard />
+          <ResidentList />
+          <UnverifiedReports />
+          <TimelineSitrep />
         </div>
 
         <div className="lg:col-span-4 flex flex-col gap-5">
-          <ShelterMap shelters={shelters} />
-          <ShelterForm onSave={addShelter} />
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-2.5">
+            <div className="relative w-full h-[310px] sm:h-[340px] rounded-xl overflow-hidden border border-slate-200/70">
+              <RelawanMap shelters={shelters} />
+            </div>
+          </div>
+          <RouteStatus />
+          <AssetForm />
         </div>
       </div>
 
-      {tambahOpen && <TambahModal onClose={() => setTambahOpen(false)} />}
+      {tambahOpen && <TambahModal onClose={closeTambah} />}
     </section>
   );
 }

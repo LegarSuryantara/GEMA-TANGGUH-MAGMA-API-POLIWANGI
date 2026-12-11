@@ -8,11 +8,13 @@ import {
   useState,
 } from "react";
 import {
-  INITIAL_REPORTS,
-  INITIAL_RESIDENTS,
   INITIAL_SHELTERS,
-  VILLAGE_CENTER,
-} from "../data/relawan.js";
+  INITIAL_RESIDENTS,
+  INITIAL_REPORTS,
+  INITIAL_TIMELINE,
+} from "../data/initialData.js";
+import { buildSitrep } from "../lib/sitrep.js";
+import { VILLAGE_CENTER } from "../data/relawan.js";
 import {
   USE_MOCK,
   apiRequest,
@@ -33,17 +35,26 @@ import {
 
 const AppContext = createContext(null);
 
+// Titik acak di sekitar pusat desa (±200 m) untuk data baru mode demo.
 const randomVillagePos = () => [
   VILLAGE_CENTER[0] + (Math.random() - 0.5) * 0.004,
   VILLAGE_CENTER[1] + (Math.random() - 0.5) * 0.004,
 ];
 
+// Ubah string "lat, lng" menjadi [lat, lng]; null jika tidak valid.
 const parseCoord = (coord) => {
   const [lat, lng] = String(coord || "")
     .split(",")
     .map((value) => Number(value.trim()));
   return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
 };
+
+const nowWib = () =>
+  `${new Date().toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  })} WIB`;
+const rand = (n) => Math.floor(Math.random() * n);
 
 async function detectBrowserLocation() {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -58,42 +69,68 @@ async function detectBrowserLocation() {
   });
 }
 
-export function AppStateProvider({ children }) {
+export function AppProvider({ children }) {
+  // ---------- sesi ----------
   const [user, setUser] = useState(null);
+
+  // ---------- jaringan ----------
   const [simulatedOffline, setSimulatedOffline] = useState(false);
   const [browserOffline, setBrowserOffline] = useState(
     typeof navigator !== "undefined" ? !navigator.onLine : false
   );
   const offline = simulatedOffline || browserOffline;
 
+  // ---------- beranda warga ----------
   const [notifEnabled, setNotifEnabled] = useState(false);
   const [notifZoneLabel, setNotifZoneLabel] = useState("");
+  const [hazard, setHazard] = useState("gunung");
+  const [mapLayers, setMapLayers] = useState({ krb: true, vona: true, jalur: true });
   const [hazardsPayload, setHazardsPayload] = useState(null);
   const [hazardsLoading, setHazardsLoading] = useState(!USE_MOCK);
   const [hazardsError, setHazardsError] = useState("");
 
+  // ---------- data desa ----------
   const [shelters, setShelters] = useState(USE_MOCK ? INITIAL_SHELTERS : []);
   const [residents, setResidents] = useState(USE_MOCK ? INITIAL_RESIDENTS : []);
   const [reports, setReports] = useState(USE_MOCK ? INITIAL_REPORTS : []);
+  const [timeline, setTimeline] = useState(INITIAL_TIMELINE);
+  // SOS keluarga: simulasi prototipe di sisi klien (belum ada endpoint backend).
+  const [sos, setSos] = useState({ status: "idle" });
   const [dashboardSummary, setDashboardSummary] = useState(null);
   const [pendingVolunteers, setPendingVolunteers] = useState([]);
   const [offlineQueueCount, setOfflineQueueCount] = useState(0);
   const [syncingQueue, setSyncingQueue] = useState(false);
 
-  const [toast, setToast] = useState({ message: "", visible: false });
+  const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const activePushEndpoint = useRef(null);
 
+  // ---------- util ----------
   const showToast = useCallback((message) => {
-    setToast({ message, visible: true });
+    setToast({ message, id: Date.now() + Math.random() });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(
-      () => setToast((current) => ({ ...current, visible: false })),
-      3200
-    );
+    toastTimer.current = setTimeout(() => setToast(null), 3200);
   }, []);
+  const dismissToast = useCallback(() => {
+    clearTimeout(toastTimer.current);
+    setToast(null);
+  }, []);
+  const pushTimeline = useCallback(
+    (text, tone = "slate") => setTimeline((t) => [...t, { time: nowWib(), text, tone }]),
+    []
+  );
+  const bumpBalai = (delta) =>
+    setShelters((list) =>
+      list.map((s, i) =>
+        i === 0
+          ? { ...s, occupied: Math.max(0, Math.min(s.capacity, s.occupied + delta)) }
+          : s
+      )
+    );
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const isSosAktif = sos.status === "menunggu" || sos.status === "terverifikasi";
 
   // Pantau status jaringan browser asli.
   useEffect(() => {
@@ -109,18 +146,18 @@ export function AppStateProvider({ children }) {
 
   const refreshQueueCount = useCallback(async () => {
     try {
-      const cnt = await countQueuedReports();
-      setOfflineQueueCount(cnt);
+      setOfflineQueueCount(await countQueuedReports());
     } catch {
       // Abaikan bila IndexedDB diblokir mode privat ekstrem.
     }
   }, []);
 
   useEffect(() => {
-    refreshQueueCount();
+    if (!USE_MOCK) refreshQueueCount();
   }, [refreshQueueCount]);
 
-  // Ambil data publik (hazards, shelters, verified reports).
+  // ---------- ambil data backend ----------
+  // Data publik: hazards (cache MAGMA di backend) dan posko.
   const fetchPublicData = useCallback(async () => {
     if (USE_MOCK) return;
     if (offline) {
@@ -194,9 +231,7 @@ export function AppStateProvider({ children }) {
     if (resList.status === "fulfilled" && Array.isArray(resList.value?.items)) {
       setResidents(resList.value.items);
     }
-    if (sumRes.status === "fulfilled") {
-      setDashboardSummary(sumRes.value);
-    }
+    if (sumRes.status === "fulfilled") setDashboardSummary(sumRes.value);
     if (pendRes.status === "fulfilled" && Array.isArray(pendRes.value?.items)) {
       setPendingVolunteers(pendRes.value.items);
     }
@@ -205,7 +240,7 @@ export function AppStateProvider({ children }) {
   useEffect(() => {
     fetchPublicData();
     if (USE_MOCK || offline) return undefined;
-    // Refresh cache dari backend setiap 60 detik (hanya membaca cache DB, tidak memanggil MAGMA langsung).
+    // Segarkan setiap 60 detik (hanya membaca cache DB backend, tidak memanggil MAGMA langsung).
     const timer = setInterval(fetchPublicData, 60 * 1000);
     return () => clearInterval(timer);
   }, [fetchPublicData, offline]);
@@ -271,6 +306,7 @@ export function AppStateProvider({ children }) {
 
       if (synced > 0) {
         showToast(`${synced} laporan dari antrean luring berhasil disinkronkan`);
+        pushTimeline(`${synced} laporan luring tersinkron ke server`, "green");
         await fetchReports();
         await fetchRelawanData();
       }
@@ -280,15 +316,13 @@ export function AppStateProvider({ children }) {
       setSyncingQueue(false);
       await refreshQueueCount();
     }
-  }, [offline, syncingQueue, showToast, fetchReports, fetchRelawanData, refreshQueueCount]);
+  }, [offline, syncingQueue, showToast, pushTimeline, fetchReports, fetchRelawanData, refreshQueueCount]);
 
   useEffect(() => {
-    if (!offline && user) {
-      syncOfflineQueue();
-    }
+    if (!offline && user) syncOfflineQueue();
   }, [offline, user, syncOfflineQueue]);
 
-  // --- Autentikasi ---
+  // ---------- autentikasi ----------
   const loginUser = useCallback(
     async ({ email, password, role }) => {
       if (USE_MOCK) {
@@ -340,7 +374,7 @@ export function AppStateProvider({ children }) {
   const logoutUser = useCallback(() => {
     setAuthToken(null);
     setUser(null);
-    setResidents([]);
+    setResidents(USE_MOCK ? INITIAL_RESIDENTS : []);
     setDashboardSummary(null);
     setPendingVolunteers([]);
     setNotifEnabled(false);
@@ -348,20 +382,22 @@ export function AppStateProvider({ children }) {
     showToast("Anda telah keluar dari sesi");
   }, [showToast]);
 
-  const toggleOffline = useCallback(() => {
-    setSimulatedOffline((prev) => {
-      const next = !prev;
-      showToast(
-        next
-          ? "Simulasi Mode Luring aktif — laporan baru akan masuk antrean Dexie"
-          : "Kembali Online — menyinkronkan data & antrean luring"
-      );
-      return next;
-    });
-  }, [showToast]);
+  // ---------- status online / luring ----------
+  const toggleOffline = () => {
+    const next = !simulatedOffline;
+    setSimulatedOffline(next);
+    showToast(
+      next
+        ? "Mode Luring aktif — laporan baru disimpan di antrean lokal"
+        : "Kembali Online — menyinkronkan data & antrean luring"
+    );
+  };
 
-  // --- Web Push (VAPID) ---
-  const toggleNotification = useCallback(async () => {
+  // ---------- beranda warga ----------
+  const toggleMapLayer = (key) => setMapLayers((l) => ({ ...l, [key]: !l[key] }));
+
+  // Web Push (VAPID) berbasis lokasi.
+  const toggleNotification = async () => {
     if (USE_MOCK) {
       const next = !notifEnabled;
       setNotifEnabled(next);
@@ -371,7 +407,7 @@ export function AppStateProvider({ children }) {
 
     if (!user || !getAuthToken()) {
       showToast("Silakan masuk terlebih dahulu untuk mengaktifkan notifikasi bahaya");
-      window.location.hash = "#/login";
+      window.location.hash = "#/masuk";
       return;
     }
 
@@ -423,79 +459,155 @@ export function AppStateProvider({ children }) {
       const location = await detectBrowserLocation();
       const result = await apiRequest("/api/notifications/subscribe", {
         method: "POST",
-        body: {
-          endpoint: subJson.endpoint,
-          keys: subJson.keys,
-          location,
-        },
+        body: { endpoint: subJson.endpoint, keys: subJson.keys, location },
       });
 
       activePushEndpoint.current = subJson.endpoint;
       const zoneParts = [];
-      if (result?.zones?.volcano?.name) {
-        zoneParts.push(`Zona KRB ${result.zones.volcano.name}`);
-      }
-      if (result?.zones?.tsunami) {
-        zoneParts.push("Zona Rawan Tsunami");
-      }
+      if (result?.zones?.volcano?.name) zoneParts.push(`Zona KRB ${result.zones.volcano.name}`);
+      if (result?.zones?.tsunami) zoneParts.push("Zona Rawan Tsunami");
       setNotifZoneLabel(zoneParts.join(" • "));
       setNotifEnabled(true);
       showToast(result?.message || "Notifikasi kedekatan bahaya aktif");
     } catch (err) {
       showToast(err.message || "Gagal mengaktifkan notifikasi Web Push");
     }
-  }, [notifEnabled, user, showToast]);
+  };
 
-  // --- Operasi Destana & Laporan ---
-  const advanceResident = async (id) => {
+  // SOS keluarga (simulasi prototipe; tidak dikirim ke server).
+  const sendSos = () => {
+    if (isSosAktif) return;
+    setSos({ status: "menunggu" });
+    pushTimeline("SOS keluarga dikirim dari Dusun Krajan RT 02 / RW 01", "red");
+    showToast("SOS terkirim, menunggu verifikasi relawan");
+  };
+  const cancelSos = () => {
+    if (!isSosAktif) return;
+    setSos({ status: "dibatalkan" });
+    pushTimeline("Permintaan SOS dibatalkan oleh keluarga", "slate");
+    showToast("Permintaan SOS dibatalkan");
+  };
+  const verifySos = () => {
+    if (sos.status !== "menunggu") return;
+    setSos({ status: "terverifikasi" });
+    pushTimeline("SOS Dusun Krajan diverifikasi relawan, Armada #2 dikirim", "amber");
+    showToast("Permintaan diverifikasi, armada menuju lokasi");
+  };
+  const markSosPicked = () => {
+    if (sos.status !== "terverifikasi") return;
+    setSos({ status: "terjemput" });
+    if (USE_MOCK) bumpBalai(1);
+    pushTimeline("Keluarga Dusun Krajan dijemput dan dibawa ke Balai Desa", "green");
+    showToast("Keluarga telah dijemput ke Balai Desa");
+  };
+
+  // Laporan lapangan: online → API; luring / jaringan putus → antrean Dexie.
+  const addReport = async ({ type, coord, location, description, photoFile }) => {
+    const clientEventId = makeClientEventId();
+    const pos = parseCoord(coord) ?? randomVillagePos();
+    const tempat = location || "Dusun Krajan";
+
     if (USE_MOCK) {
-      const resident = residents.find((item) => item.id === id);
-      if (!resident) return;
-      const next =
-        resident.status === "pending"
-          ? "in_progress"
-          : resident.status === "in_progress"
-            ? "done"
-            : "pending";
-      setResidents((list) => list.map((r) => (r.id === id ? { ...r, status: next } : r)));
+      setReports((list) => [
+        { id: Date.now(), type, location: tempat, coord, pos, verified: false },
+        ...list,
+      ]);
+      setOfflineQueueCount((c) => c + 1);
+      pushTimeline(`Laporan warga: ${type} di ${tempat}`, "red");
+      showToast(`"${type}" disimpan ke antrean luring & menunggu verifikasi relawan`);
+      return true;
+    }
+
+    if (!user || !getAuthToken()) {
+      showToast("Silakan masuk terlebih dahulu untuk mengirim laporan lapangan");
+      window.location.hash = "#/masuk";
+      return false;
+    }
+
+    const queueLocally = async (reasonToast) => {
+      await enqueueOfflineReport({
+        clientEventId,
+        type,
+        location: tempat,
+        description: description || "",
+        coord,
+        lat: pos[0],
+        lng: pos[1],
+        photoFile: photoFile || null,
+        reportedAt: new Date().toISOString(),
+      });
+      await refreshQueueCount();
+      pushTimeline(`Laporan warga (antrean luring): ${type} di ${tempat}`, "red");
+      showToast(
+        reasonToast || `"${type}" disimpan ke antrean luring & akan otomatis terkirim saat online`
+      );
+      return true;
+    };
+
+    if (offline) return queueLocally();
+
+    try {
+      let res;
+      if (photoFile) {
+        const fd = new FormData();
+        fd.set("clientEventId", clientEventId);
+        fd.set("type", type);
+        fd.set("location", tempat);
+        if (description) fd.set("description", description);
+        fd.set("coord", coord);
+        fd.set("photo", photoFile);
+        res = await apiRequest("/api/reports", { method: "POST", body: fd, isFormData: true });
+      } else {
+        res = await apiRequest("/api/reports", {
+          method: "POST",
+          body: { clientEventId, type, location: tempat, description: description || undefined, coord },
+        });
+      }
+      pushTimeline(`Laporan warga: ${type} di ${tempat}`, "red");
+      showToast(res.message || "Laporan terkirim & menunggu verifikasi relawan");
+      await Promise.all([fetchReports(), fetchRelawanData()]);
+      return true;
+    } catch (err) {
+      // Hanya antrekan ke Dexie bila gagal jaringan (bukan error validasi 400/401/403).
+      if (!err.status || err.status >= 500) {
+        return queueLocally("Koneksi terputus — laporan disimpan ke antrean luring");
+      }
+      showToast(err.message || "Laporan ditolak oleh validasi server");
+      return false;
+    }
+  };
+
+  // ---------- dasbor relawan ----------
+  const advanceResident = async (id) => {
+    const r = residents.find((x) => x.id === id);
+    if (!r) return;
+
+    if (USE_MOCK) {
+      const setStatus = (status) =>
+        setResidents((list) => list.map((x) => (x.id === id ? { ...x, status } : x)));
+      if (r.status === "pending") {
+        setStatus("in_progress");
+        showToast(`Tim relawan menuju lokasi ${r.name}`);
+      } else if (r.status === "in_progress") {
+        setStatus("done");
+        bumpBalai(1);
+        pushTimeline(`${r.name} dievakuasi ke Balai Desa`, "green");
+        showToast(`${r.name} ditandai selesai dievakuasi ke Balai Desa`);
+      } else {
+        setStatus("pending");
+        bumpBalai(-1);
+        showToast(`Status ${r.name} dikembalikan ke antrean`);
+      }
       return;
     }
 
     try {
-      const data = await apiRequest(`/api/residents/${id}/status`, {
-        method: "PATCH",
-        body: {},
-      });
+      const data = await apiRequest(`/api/residents/${id}/status`, { method: "PATCH", body: {} });
+      if (r.status === "in_progress") pushTimeline(`${r.name} dievakuasi ke Balai Desa`, "green");
       await Promise.all([fetchRelawanData(), fetchPublicData()]);
       showToast(data.message || "Status evakuasi warga diperbarui");
     } catch (err) {
       showToast(err.message || "Gagal memperbarui status evakuasi");
-    }
-  };
-
-  const addShelter = async ({ name, capacity, status }) => {
-    if (USE_MOCK) {
-      const pos = randomVillagePos();
-      setShelters((list) => [
-        ...list,
-        { id: `shelter-${Date.now()}`, name, occupied: 0, capacity, status: status || "Siaga", icon: "tent", pos },
-      ]);
-      showToast(`Posko "${name}" berhasil disimpan`);
-      return;
-    }
-
-    try {
-      const data = await apiRequest("/api/shelters", {
-        method: "POST",
-        body: { name, capacity, status: status || "Siaga" },
-      });
-      if (data?.shelter) {
-        setShelters((list) => [...list, data.shelter]);
-      }
-      await fetchRelawanData();
-      showToast(data.message || `Posko "${name}" berhasil disimpan`);
-    } catch (err) {
-      showToast(err.message || "Gagal menyimpan posko evakuasi");
     }
   };
 
@@ -506,10 +618,10 @@ export function AppStateProvider({ children }) {
         {
           id: Date.now(),
           priority: list.length + 1,
-          distance: "400 m",
+          distance: `${250 + rand(680)} m`,
           name,
           address: address || "Dusun Krajan",
-          tags: tags.length ? tags : ["Lansia"],
+          tags: tags?.length ? tags : ["Lansia"],
           status: "pending",
         },
       ]);
@@ -535,98 +647,20 @@ export function AppStateProvider({ children }) {
     }
   };
 
-  const addReport = async ({ type, coord, location, description, photoFile }) => {
-    const clientEventId = makeClientEventId();
-    const pos = parseCoord(coord) ?? randomVillagePos();
-
-    if (USE_MOCK) {
-      setReports((list) => [
-        { id: Date.now(), type, location: location || "Dusun Krajan", coord, pos, verified: false },
-        ...list,
-      ]);
-      showToast(`"${type}" disimpan & menunggu verifikasi relawan`);
-      return true;
-    }
-
-    if (!user || !getAuthToken()) {
-      showToast("Silakan masuk terlebih dahulu untuk mengirim laporan lapangan");
-      window.location.hash = "#/login";
-      return false;
-    }
-
-    const queueLocally = async (reasonToast) => {
-      await enqueueOfflineReport({
-        clientEventId,
-        type,
-        location: location || "Dusun Krajan",
-        description: description || "",
-        coord,
-        lat: pos[0],
-        lng: pos[1],
-        photoFile: photoFile || null,
-        reportedAt: new Date().toISOString(),
-      });
-      await refreshQueueCount();
-      showToast(
-        reasonToast ||
-          `"${type}" disimpan ke antrean luring Dexie & akan otomatis terkirim saat online`
-      );
-      return true;
-    };
-
-    if (offline) {
-      return queueLocally();
-    }
-
-    try {
-      if (photoFile) {
-        const fd = new FormData();
-        fd.set("clientEventId", clientEventId);
-        fd.set("type", type);
-        fd.set("location", location || "Dusun Krajan");
-        if (description) fd.set("description", description);
-        fd.set("coord", coord);
-        fd.set("photo", photoFile);
-        const res = await apiRequest("/api/reports", {
-          method: "POST",
-          body: fd,
-          isFormData: true,
-        });
-        showToast(res.message || "Laporan foto terkirim & menunggu verifikasi relawan");
-      } else {
-        const res = await apiRequest("/api/reports", {
-          method: "POST",
-          body: {
-            clientEventId,
-            type,
-            location: location || "Dusun Krajan",
-            description: description || undefined,
-            coord,
-          },
-        });
-        showToast(res.message || "Laporan terkirim & menunggu verifikasi relawan");
-      }
-      await Promise.all([fetchReports(), fetchRelawanData()]);
-      return true;
-    } catch (err) {
-      // Hanya antrekan ke Dexie bila gagal jaringan (bukan error validasi 400/401/403).
-      if (!err.status || err.status >= 500) {
-        return queueLocally("Koneksi terputus — laporan disimpan ke antrean luring Dexie");
-      }
-      showToast(err.message || "Laporan ditolak oleh validasi server");
-      return false;
-    }
-  };
-
   const verifyReport = async (id) => {
+    const rep = reports.find((r) => r.id === id);
+    if (!rep) return;
+
     if (USE_MOCK) {
       setReports((list) => list.map((r) => (r.id === id ? { ...r, verified: true } : r)));
-      showToast("Laporan telah diverifikasi");
+      pushTimeline(`Laporan ${rep.type} di ${rep.location} diverifikasi relawan`, "green");
+      showToast(`Laporan "${rep.type}" telah diverifikasi & tampil di peta`);
       return;
     }
 
     try {
       const res = await apiRequest(`/api/reports/${id}/verify`, { method: "PATCH" });
+      pushTimeline(`Laporan ${rep.type} di ${rep.location} diverifikasi relawan`, "green");
       await Promise.all([fetchReports(), fetchRelawanData()]);
       showToast(res.message || "Laporan lapangan telah diverifikasi & tampil di peta");
     } catch (err) {
@@ -634,11 +668,40 @@ export function AppStateProvider({ children }) {
     }
   };
 
+  const addShelter = async ({ name, capacity, status }) => {
+    if (USE_MOCK) {
+      setShelters((list) => [
+        ...list,
+        {
+          id: `shelter-${Date.now()}`,
+          name,
+          occupied: 0,
+          capacity,
+          status: status || "Siaga",
+          icon: "tent",
+          pos: randomVillagePos(),
+        },
+      ]);
+      showToast(`Posko "${name}" (${status || "Siaga"}) berhasil disimpan`);
+      return;
+    }
+
+    try {
+      const data = await apiRequest("/api/shelters", {
+        method: "POST",
+        body: { name, capacity, status: status || "Siaga" },
+      });
+      if (data?.shelter) setShelters((list) => [...list, data.shelter]);
+      await fetchRelawanData();
+      showToast(data.message || `Posko "${name}" berhasil disimpan`);
+    } catch (err) {
+      showToast(err.message || "Gagal menyimpan posko evakuasi");
+    }
+  };
+
   const approveVolunteer = async (volunteerId) => {
     try {
-      const res = await apiRequest(`/api/auth/volunteers/${volunteerId}/verify`, {
-        method: "PATCH",
-      });
+      const res = await apiRequest(`/api/auth/volunteers/${volunteerId}/verify`, { method: "PATCH" });
       await fetchRelawanData();
       showToast(res.message || "Akun relawan berhasil diverifikasi");
     } catch (err) {
@@ -646,72 +709,71 @@ export function AppStateProvider({ children }) {
     }
   };
 
-  const value = useMemo(
-    () => ({
-      user,
-      loginUser,
-      registerUser,
-      logoutUser,
-      offline,
-      toggleOffline,
-      notifEnabled,
-      notifZoneLabel,
-      toggleNotification,
-      hazardsPayload,
-      hazardsLoading,
-      hazardsError,
-      refreshHazards: fetchPublicData,
-      shelters,
-      addShelter,
-      residents,
-      advanceResident,
-      addResident,
-      dashboardSummary,
-      pendingVolunteers,
-      approveVolunteer,
-      reports,
-      addReport,
-      verifyReport,
-      offlineQueueCount,
-      syncingQueue,
-      syncOfflineQueue,
-      toast,
-      showToast,
-    }),
-    [
-      user,
-      loginUser,
-      registerUser,
-      logoutUser,
-      offline,
-      toggleOffline,
-      notifEnabled,
-      notifZoneLabel,
-      toggleNotification,
-      hazardsPayload,
-      hazardsLoading,
-      hazardsError,
-      fetchPublicData,
-      shelters,
-      residents,
-      dashboardSummary,
-      pendingVolunteers,
-      reports,
-      offlineQueueCount,
-      syncingQueue,
-      syncOfflineQueue,
-      toast,
-      showToast,
-    ]
+  // ---------- turunan ----------
+  const kpi = useMemo(() => {
+    const redPending = residents.filter((r) => r.priority === 1 && r.status !== "done").length;
+    if (!USE_MOCK) {
+      // Mode API: angka dari database desa (GET /api/dasbor/summary + daftar warga rentan).
+      return {
+        rentan: dashboardSummary?.totalResidents ?? residents.length,
+        merah: redPending + (isSosAktif ? 1 : 0),
+        posko:
+          dashboardSummary?.totalShelterOccupied ??
+          shelters.reduce((sum, s) => sum + (Number(s.occupied) || 0), 0),
+        // Armada siaga belum dikelola backend: konstanta prototipe (mockup 6 unit).
+        armada: 6,
+      };
+    }
+    const evacuated = residents.filter((r) => r.status === "done").length;
+    return {
+      rentan: 139 + residents.length,
+      merah: 27 + redPending + (isSosAktif ? 1 : 0),
+      posko: 820 + evacuated,
+      armada: 6,
+    };
+  }, [residents, shelters, dashboardSummary, isSosAktif]);
+
+  const sitrep = useMemo(
+    () => buildSitrep({ kpi, shelters, timeline, reports }),
+    [kpi, shelters, timeline, reports]
   );
+
+  // Salin teks SitRep ke clipboard (format BPBD / WhatsApp).
+  const copySitrep = async () => {
+    try {
+      await navigator.clipboard.writeText(sitrep.text);
+      showToast("SitRep disalin, siap ditempel ke WA atau BPBD");
+    } catch {
+      showToast("Gagal menyalin otomatis. Salin manual dari pratinjau.");
+    }
+  };
+
+  const value = {
+    // state
+    user, offline, notifEnabled, notifZoneLabel, hazard, mapLayers,
+    hazardsPayload, hazardsLoading, hazardsError,
+    shelters, residents, reports, timeline, sos, isSosAktif,
+    dashboardSummary, pendingVolunteers, offlineQueueCount, syncingQueue,
+    toast, kpi, sitrep,
+    // actions
+    loginUser, registerUser, logoutUser,
+    setHazard, toggleOffline, toggleNotification, toggleMapLayer,
+    refreshHazards: fetchPublicData, syncOfflineQueue,
+    sendSos, cancelSos, verifySos, markSosPicked,
+    addReport, advanceResident, addResident, verifyReport, addShelter, approveVolunteer,
+    showToast, dismissToast, copySitrep,
+  };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
+// Nama lama dipertahankan agar import yang sudah ada tetap berfungsi.
+export const AppStateProvider = AppProvider;
+
 export function useApp() {
   const context = useContext(AppContext);
   if (!context) {
-    throw new Error("useApp harus dipakai di dalam AppStateProvider");
+    throw new Error("useApp harus dipakai di dalam AppProvider");
   }
   return context;
 }

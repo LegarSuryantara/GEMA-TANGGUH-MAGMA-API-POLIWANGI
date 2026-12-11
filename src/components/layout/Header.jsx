@@ -6,18 +6,30 @@ const NAV = [
   { id: "relawan", label: "Dasbor Relawan", href: "#/relawan" },
 ];
 
-export default function Header({ active = "warga", backHref = "#/" }) {
+const VIEW_ACTIVE = { beranda: "warga", dasbor: "relawan" };
+
+export default function Header({ view = "beranda", active, onToggleAuth }) {
   const {
     user,
     logoutUser,
     offline,
     toggleOffline,
+    sos,
     offlineQueueCount,
     syncingQueue,
     syncOfflineQueue,
   } = useApp();
-  const isAuth = active === "login";
-  const authHref = isAuth ? backHref : "#/login";
+  const isAuth = view === "auth" || active === "login";
+  const currentTab = active || VIEW_ACTIVE[view];
+  const authHref = isAuth ? "#/" : "#/masuk";
+  const sosBaru = sos?.status === "menunggu";
+
+  // Tombol auth memakai router bila handler tersedia; href tetap ada untuk aksesibilitas.
+  const handleAuthClick = (event) => {
+    if (!onToggleAuth) return;
+    event.preventDefault();
+    onToggleAuth();
+  };
 
   return (
     <header className="sticky top-0 z-30 bg-white border-b border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
@@ -68,14 +80,19 @@ export default function Header({ active = "warga", backHref = "#/" }) {
             <a
               key={item.id}
               href={item.href}
-              aria-current={active === item.id ? "page" : undefined}
+              aria-current={currentTab === item.id ? "page" : undefined}
               className={`nav-tab h-full px-2 sm:px-3 text-sm sm:text-[15px] flex items-center transition-colors ${
-                active === item.id
+                currentTab === item.id
                   ? "active"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
               {item.label}
+              {item.id === "relawan" && sosBaru && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-[#dc2626] text-white text-[11px] font-bold">
+                  1 SOS baru
+                </span>
+              )}
             </a>
           ))}
         </nav>
@@ -117,6 +134,7 @@ export default function Header({ active = "warga", backHref = "#/" }) {
           ) : (
             <a
               href={authHref}
+              onClick={handleAuthClick}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/80 transition-colors border border-slate-200/80"
             >
               <UserIcon size={14} />
@@ -161,6 +179,7 @@ export default function Header({ active = "warga", backHref = "#/" }) {
         ) : (
           <a
             href={authHref}
+            onClick={handleAuthClick}
             className="font-medium text-[#129460] hover:underline"
           >
             {isAuth ? "Kembali ke Aplikasi" : "Masuk / Daftar"}

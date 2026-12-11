@@ -1,56 +1,49 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { AppProvider } from "./context/AppContext.jsx";
+import { useHashRoute, navigate } from "./lib/router.js";
 import Header from "./components/layout/Header.jsx";
 import Footer from "./components/layout/Footer.jsx";
 import Toast from "./components/layout/Toast.jsx";
-import { AppStateProvider } from "./state/AppContext.jsx";
 import BerandaWarga from "./pages/BerandaWarga.jsx";
 import DasborRelawan from "./pages/DasborRelawan.jsx";
 import Login from "./pages/login.jsx";
 
-// Router hash sederhana tanpa dependensi.
-// Jika nanti memakai react-router, ganti bagian ini dengan <Routes>.
 const ROUTES = {
-  "/": { id: "warga", Page: BerandaWarga },
-  "/relawan": { id: "relawan", Page: DasborRelawan },
-  "/login": { id: "login", Page: Login },
-  // Alias lama agar tautan #/masuk tetap berfungsi.
-  "/masuk": { id: "login", Page: Login },
+  "/": { view: "beranda", Page: BerandaWarga },
+  "/relawan": { view: "dasbor", Page: DasborRelawan },
+  "/masuk": { view: "auth", Page: Login },
+  // Alias lama agar tautan #/login tetap berfungsi.
+  "/login": { view: "auth", Page: Login },
 };
 
-const AUTH_PATHS = ["/login", "/masuk"];
-const isAuthPath = (path) => AUTH_PATHS.includes(path);
+function Shell() {
+  const path = useHashRoute();
+  const { view, Page } = ROUTES[path] ?? ROUTES["/"];
+  const previous = useRef("/");
 
-const currentPath = () => window.location.hash.replace(/^#/, "") || "/";
-
-export default function App() {
-  const [path, setPath] = useState(currentPath);
-  const lastAppPath = useRef(
-    isAuthPath(currentPath()) ? "/" : currentPath()
-  );
-
+  // Ingat halaman terakhir (selain Masuk/Daftar) untuk tombol "Kembali ke Aplikasi".
   useEffect(() => {
-    const onChange = () => setPath(currentPath());
-    window.addEventListener("hashchange", onChange);
-    return () => window.removeEventListener("hashchange", onChange);
-  }, []);
+    if (view !== "auth") previous.current = path in ROUTES ? path : "/";
+  }, [view, path]);
 
-  useEffect(() => {
-    if (!isAuthPath(path)) lastAppPath.current = path;
-  }, [path]);
-
-  const { id, Page } = ROUTES[path] ?? ROUTES["/"];
-  const backHref = `#${lastAppPath.current || "/"}`;
+  const toggleAuth = () => navigate(view === "auth" ? previous.current : "/masuk");
 
   return (
-    <AppStateProvider>
-      <div className="min-h-screen flex flex-col bg-[#f6f8fa] text-[#1a2433]">
-        <Header active={id} backHref={backHref} />
-        <main className="flex-1 w-full">
-          <Page />
-        </main>
-        <Footer active={id} />
-        <Toast />
-      </div>
-    </AppStateProvider>
+    <div className="min-h-screen flex flex-col bg-[#f6f8fa] text-[#1a2433]">
+      <Header view={view} onToggleAuth={toggleAuth} />
+      <main className="flex-1 w-full">
+        <Page />
+      </main>
+      <Footer centered={view === "auth"} />
+      <Toast />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AppProvider>
+      <Shell />
+    </AppProvider>
   );
 }

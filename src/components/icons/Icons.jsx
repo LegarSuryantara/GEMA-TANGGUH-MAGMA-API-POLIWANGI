@@ -108,6 +108,13 @@ export const SchoolIcon = I(
   </>
 );
 
+export const TentIcon = I(
+  <>
+    <path d="M3 20h18L12 4 3 20z" />
+    <path d="M12 12v8" />
+  </>
+);
+
 export const WindIcon = I(
   <>
     <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2" />
@@ -186,6 +193,37 @@ export const WifiOffIcon = I(
     <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" />
     <path d="M5 13a10 10 0 0 1 5.24-2.76" />
     <line x1="12" y1="20" x2="12.01" y2="20" />
+  </>
+);
+
+export const BroadcastIcon = I(
+  <>
+    <circle cx="12" cy="12" r="2" />
+    <path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49" />
+    <path d="M19.07 4.93a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14" />
+  </>
+);
+
+export const CopyIcon = I(
+  <>
+    <rect x="9" y="9" width="13" height="13" rx="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </>
+);
+
+export const TruckIcon = I(
+  <>
+    <rect x="1" y="6" width="14" height="10" rx="1" />
+    <path d="M15 10h4l3 3v3h-7" />
+    <circle cx="6" cy="18" r="2" />
+    <circle cx="18" cy="18" r="2" />
+  </>
+);
+
+export const MinusCircleIcon = I(
+  <>
+    <circle cx="12" cy="12" r="10" />
+    <line x1="8" y1="12" x2="16" y2="12" />
   </>
 );
 
