@@ -91,7 +91,7 @@ export const HAZARD_DATA = {
 };
 
 export const MAP_LAYERS = [
-  { id: "krb", label: "Layer KRB PVMBG (WMS)" },
+  { id: "krb", label: "Sebaran Gunung Api (MAGMA)" },
   { id: "vona", label: "Sebaran Abu VONA & Arah Angin" },
   { id: "jalur", label: "Jalur & Titik Kumpul Desa" },
 ];

@@ -1,12 +1,12 @@
-
 import { forwardRef } from "react";
 import { useApp } from "../../context/AppContext.jsx";
 import { MAP_LAYER_BUTTONS } from "../../data/hazards.js";
 import { CheckIcon, PlusIcon, WindIcon } from "../common/Icons.jsx";
+import { isVolcanoErupting } from "../map/mapLayers.js";
 import WargaMap from "../map/WargaMap.jsx";
 
 const MapPanel = forwardRef(function MapPanel(
-  { onOpenLapor, selectedVolcano = null, className = "" },
+  { onOpenLapor, hazardKind = "gunung", selectedVolcano = null, onSelectVolcano, className = "" },
   mapRef
 ) {
   const {
@@ -15,7 +15,17 @@ const MapPanel = forwardRef(function MapPanel(
     shelters,
     reports,
     offlineQueueCount,
+    volcanoes,
+    raungStatus,
+    latestEruption,
   } = useApp();
+
+  const selectedCode =
+    selectedVolcano?.kind === "gunung" ? selectedVolcano.code : raungStatus?.code || "RAU";
+  const activeVolcano =
+    volcanoes.find((v) => v.code === selectedCode) || raungStatus || volcanoes[0] || null;
+  const isErupting =
+    hazardKind === "gunung" && isVolcanoErupting(activeVolcano, latestEruption);
 
   return (
     <div
@@ -45,7 +55,9 @@ const MapPanel = forwardRef(function MapPanel(
           layers={mapLayers}
           shelters={shelters}
           reports={reports}
+          hazardKind={hazardKind}
           selectedVolcano={selectedVolcano}
+          onSelectVolcano={onSelectVolcano}
         />
 
         {/* Filter Layer — digeser horizontal di layar sempit */}
@@ -72,9 +84,7 @@ const MapPanel = forwardRef(function MapPanel(
                 `}
               >
                 <CheckIcon
-                  className={`w-3.5 h-3.5 text-[#16a36c] ${
-                    on ? "" : "opacity-20"
-                  }`}
+                  className={`w-3.5 h-3.5 text-[#16a36c] ${on ? "" : "opacity-20"}`}
                   strokeWidth={2.5}
                 />
                 <span>{b.label}</span>

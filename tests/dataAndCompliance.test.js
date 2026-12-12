@@ -24,21 +24,28 @@ test("hazard and destana static data modules have consistent schemas", () => {
   assert.ok(INITIAL_RESIDENTS.every((r) => ["pending", "in_progress", "done"].includes(r.status)));
 });
 
-test("integrated UI modules do not hardcode stale Level III volcano status", () => {
+test("integrated UI modules do not hardcode stale Level III or static distance data", () => {
   const integratedFiles = [
     "src/components/dasbor/BoardHeader.jsx",
     "src/components/beranda/ProtocolCard.jsx",
     "src/components/home/AntiHoaksCard.jsx",
+    "src/components/home/LocationCard.jsx",
     "src/lib/sitrep.js",
     "src/components/map/mapLayers.js",
+    "src/lib/raungScene.js",
   ];
 
   for (const rel of integratedFiles) {
     const content = fs.readFileSync(path.join(ROOT, rel), "utf8");
     assert.doesNotMatch(
       content,
-      /Level III \(Siaga\)|VONA: ORANGE/,
-      `${rel} masih mengandung hardcode status Level III / VONA ORANGE`
+      /Level III \(Siaga\)|VONA: ORANGE|Jarak: 6,4 km/,
+      `${rel} masih mengandung hardcode status Level III / VONA ORANGE / jarak statis`
     );
+  }
+
+  const antiHoaks = fs.readFileSync(path.join(ROOT, "src/components/home/AntiHoaksCard.jsx"), "utf8");
+  for (const catId of ['"gunung"', '"gempa"', '"tsunami"', '"longsor"']) {
+    assert.ok(antiHoaks.includes(catId), `AntiHoaksCard.jsx harus membaca kategori ${catId}`);
   }
 });

@@ -66,12 +66,15 @@ export default function BerandaWarga() {
           <MapPanel
             ref={mapRef}
             onOpenLapor={handleOpenLapor}
+            hazardKind={hazard}
+            onSelectVolcano={setSelectedVolcanoCode}
             selectedVolcano={
               hazard !== "hoaks" &&
               liveHazard &&
               Number.isFinite(liveHazard.latitude) &&
               Number.isFinite(liveHazard.longitude)
                 ? {
+                    kind: hazardKey,
                     code: liveHazard.selectedCode || liveHazard.id,
                     name: liveHazard.title,
                     levelLabel: liveHazard.level,

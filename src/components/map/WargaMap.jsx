@@ -1,29 +1,34 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import L from "leaflet";
 import { useApp } from "../../context/AppContext.jsx";
-import { escapeHtml } from "../../lib/escapeHtml.js";
 import { RAUNG } from "../../lib/raungScene.js";
 import { useBasemap } from "../../lib/useBasemap.js";
 import { renderWargaLayers } from "./mapLayers.js";
 
 // Peta Beranda Warga. Basemap OSM (online) dipasang oleh `useBasemap`.
 const WargaMap = forwardRef(function WargaMap(
-  { layers, shelters, reports, selectedVolcano = null },
+  {
+    layers,
+    shelters,
+    reports,
+    hazardKind = "gunung",
+    selectedVolcano = null,
+    onSelectVolcano,
+  },
   ref
 ) {
-  const { offline, raungStatus } = useApp();
+  const { offline, hazardsPayload, volcanoes, raungStatus, latestEruption } = useApp();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const groupRef = useRef(null);
-  const volcanoLayerRef = useRef(null);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
     const map = L.map(containerRef.current, {
       center: RAUNG.center,
-      zoom: RAUNG.zoom,
-      minZoom: 10,
+      zoom: 10,
+      minZoom: 4,
       maxZoom: 18,
       zoomControl: false,
       attributionControl: false,
@@ -31,7 +36,6 @@ const WargaMap = forwardRef(function WargaMap(
 
     mapRef.current = map;
     groupRef.current = L.layerGroup().addTo(map);
-    volcanoLayerRef.current = L.layerGroup().addTo(map);
 
     const resize = () => map.invalidateSize();
     window.addEventListener("resize", resize);
@@ -52,53 +56,59 @@ const WargaMap = forwardRef(function WargaMap(
       map.remove();
       mapRef.current = null;
       groupRef.current = null;
-      volcanoLayerRef.current = null;
     };
   }, []);
 
   useBasemap(mapRef, offline);
 
+  const activeCategoryItems =
+    hazardsPayload?.categories?.find((c) => c.id === hazardKind)?.items || [];
+
   useEffect(() => {
     const group = groupRef.current;
     if (!group) return;
 
-    renderWargaLayers(group, { layers, shelters, reports, raungStatus });
-  }, [layers, shelters, reports, raungStatus]);
+    renderWargaLayers(group, {
+      hazardKind,
+      layers,
+      shelters,
+      reports,
+      volcanoes,
+      hazardItems: activeCategoryItems,
+      raungStatus,
+      selectedVolcano,
+      latestEruption,
+      onSelectVolcano,
+    });
+  }, [
+    hazardKind,
+    layers,
+    shelters,
+    reports,
+    volcanoes,
+    activeCategoryItems,
+    raungStatus,
+    selectedVolcano,
+    latestEruption,
+    onSelectVolcano,
+  ]);
 
   useEffect(() => {
     const map = mapRef.current;
-    const volcanoLayer = volcanoLayerRef.current;
-    if (!map || !volcanoLayer) return;
-
-    volcanoLayer.clearLayers();
-    if (
-      !selectedVolcano ||
-      !Number.isFinite(selectedVolcano.latitude) ||
-      !Number.isFinite(selectedVolcano.longitude)
-    ) {
+    if (!map || !selectedVolcano) return;
+    if (!Number.isFinite(selectedVolcano.latitude) || !Number.isFinite(selectedVolcano.longitude)) {
       return;
     }
 
-    const { latitude, longitude, name, levelLabel } = selectedVolcano;
-    L.circleMarker([latitude, longitude], {
-      radius: 9,
-      color: "#b91c1c",
-      weight: 2.5,
-      fillColor: "#f97316",
-      fillOpacity: 0.9,
-    })
-      .bindPopup(
-        `<strong>${escapeHtml(name || "Lokasi Bahaya")}</strong><br/><span>${escapeHtml(levelLabel || "Status Resmi MAGMA")}</span>`
-      )
-      .addTo(volcanoLayer);
-
-    map.flyTo([latitude, longitude], 11, { duration: 0.8 });
+    const zoomTarget = selectedVolcano.kind === "gunung" ? 10 : 7;
+    map.flyTo([selectedVolcano.latitude, selectedVolcano.longitude], zoomTarget, {
+      duration: 0.8,
+    });
   }, [
+    selectedVolcano?.kind,
     selectedVolcano?.code,
     selectedVolcano?.latitude,
     selectedVolcano?.longitude,
-    selectedVolcano?.name,
-    selectedVolcano?.levelLabel,
   ]);
 
   useImperativeHandle(
