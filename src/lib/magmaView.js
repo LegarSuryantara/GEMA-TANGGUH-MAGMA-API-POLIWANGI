@@ -112,6 +112,8 @@ export function buildHazardCardModel(hazardsPayload, categoryId, { selectedVolca
         label: `${v.name} — ${v.levelLabel || "MAGMA"}`,
       })),
       selectedCode: chosen.code,
+      latitude: Number.isFinite(Number(chosen.latitude)) ? Number(chosen.latitude) : null,
+      longitude: Number.isFinite(Number(chosen.longitude)) ? Number(chosen.longitude) : null,
     };
   }
 
@@ -169,6 +171,8 @@ export function buildHazardCardModel(hazardsPayload, categoryId, { selectedVolca
         puncak: latest.depthKm ? `Kedalaman ${latest.depthKm} km` : "-",
         notice: latest.id || "-",
       },
+      latitude: Number.isFinite(Number(latest.latitude)) ? Number(latest.latitude) : null,
+      longitude: Number.isFinite(Number(latest.longitude)) ? Number(latest.longitude) : null,
     };
   }
 
@@ -224,6 +228,8 @@ export function buildHazardCardModel(hazardsPayload, categoryId, { selectedVolca
         puncak: latest.depthKm ? `Kedalaman ${latest.depthKm} km` : "-",
         notice: latest.id || "-",
       },
+      latitude: Number.isFinite(Number(latest.latitude)) ? Number(latest.latitude) : null,
+      longitude: Number.isFinite(Number(latest.longitude)) ? Number(latest.longitude) : null,
     };
   }
 
@@ -281,5 +287,7 @@ export function buildHazardCardModel(hazardsPayload, categoryId, { selectedVolca
       puncak: latest.province || "-",
       notice: latest.id || "-",
     },
+    latitude: Number.isFinite(Number(latest.latitude)) ? Number(latest.latitude) : null,
+    longitude: Number.isFinite(Number(latest.longitude)) ? Number(latest.longitude) : null,
   };
 }

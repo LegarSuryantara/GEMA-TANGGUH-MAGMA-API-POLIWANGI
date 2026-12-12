@@ -6,7 +6,7 @@ import { CheckIcon, PlusIcon, WindIcon } from "../common/Icons.jsx";
 import WargaMap from "../map/WargaMap.jsx";
 
 const MapPanel = forwardRef(function MapPanel(
-  { onOpenLapor, className = "" },
+  { onOpenLapor, selectedVolcano = null, className = "" },
   mapRef
 ) {
   const {
@@ -45,6 +45,7 @@ const MapPanel = forwardRef(function MapPanel(
           layers={mapLayers}
           shelters={shelters}
           reports={reports}
+          selectedVolcano={selectedVolcano}
         />
 
         {/* Filter Layer — digeser horizontal di layar sempit */}

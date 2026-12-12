@@ -25,7 +25,7 @@ import {
 // Geometri memakai koordinat geografis [lat, lng], bukan CRS.Simple.
 
 // Zona KRB PVMBG + penanda kawah.
-export function drawKrbPolygons(group, { withVolcano = true } = {}) {
+export function drawKrbPolygons(group, { withVolcano = true, raungStatus = null } = {}) {
   KRB_ZONES.forEach((zone) => {
     const circle = L.circle(RAUNG.center, {
       radius: zone.radius,
@@ -39,6 +39,10 @@ export function drawKrbPolygons(group, { withVolcano = true } = {}) {
   });
 
   if (withVolcano) {
+    const volcanoName = escapeHtml(raungStatus?.name || "Gunung Raung");
+    const statusLine = escapeHtml(
+      raungStatus?.levelLabel || "Memuat status resmi MAGMA Indonesia, PVMBG"
+    );
     L.marker(RAUNG.center, {
       icon: L.divIcon({
         html: volcanoIconHtml(),
@@ -48,7 +52,7 @@ export function drawKrbPolygons(group, { withVolcano = true } = {}) {
       }),
     })
       .bindPopup(
-        "<strong>Gunung Raung</strong><br/>Status: Level III (Siaga)<br/>Radius bahaya: 5 km"
+        `<strong>${volcanoName}</strong><br/>Status: ${statusLine}<br/><small>Sumber: MAGMA Indonesia, PVMBG</small>`
       )
       .addTo(group);
   }
@@ -96,11 +100,11 @@ export function drawVonaPlume(group) {
 // Isi layer peta Beranda Warga.
 export function renderWargaLayers(
   group,
-  { layers = {}, shelters = [], reports = [] } = {}
+  { layers = {}, shelters = [], reports = [], raungStatus = null } = {}
 ) {
   group.clearLayers();
 
-  if (layers.krb) drawKrbPolygons(group);
+  if (layers.krb) drawKrbPolygons(group, { raungStatus });
   if (layers.vona) drawVonaPlume(group);
   if (!layers.jalur) return;
 
@@ -148,9 +152,9 @@ export function renderWargaLayers(
 }
 
 // Isi layer peta Dasbor Relawan.
-export function renderRelawanLayers(group, { shelters = [] } = {}) {
+export function renderRelawanLayers(group, { shelters = [], raungStatus = null } = {}) {
   group.clearLayers();
-  drawKrbPolygons(group, { withVolcano: false });
+  drawKrbPolygons(group, { withVolcano: false, raungStatus });
   drawVonaPlume(group);
 
   const primary = shelters[0];

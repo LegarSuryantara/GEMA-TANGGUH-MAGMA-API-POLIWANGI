@@ -2,7 +2,13 @@ import { PlusIcon, SchoolIcon, TentIcon } from "../icons/Icons.jsx";
 import { useApp } from "../../context/AppContext.jsx";
 
 export default function BoardHeader({ onAdd }) {
-  const { shelters } = useApp();
+  const { shelters, raungStatus, hazardsLoading } = useApp();
+  const volcanoLabel = raungStatus?.name ? `Gunung ${raungStatus.name}` : "Gunung Raung";
+  const statusText = raungStatus?.levelLabel
+    ? `${volcanoLabel}: ${raungStatus.levelLabel} (MAGMA Indonesia, PVMBG)`
+    : hazardsLoading
+      ? "Memuat status resmi MAGMA Indonesia, PVMBG..."
+      : "Status resmi menunggu sinkronisasi MAGMA Indonesia, PVMBG";
 
   return (
     <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.04)] p-4 sm:p-6 space-y-3.5">
@@ -11,7 +17,7 @@ export default function BoardHeader({ onAdd }) {
           Destana Action Board
         </h1>
         <p className="text-[13px] sm:text-sm text-slate-500 mt-0.5">
-          Desa Sumberarum • Status: Level III (Siaga)
+          Desa Sumberarum • {statusText}
         </p>
       </div>
 
