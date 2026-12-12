@@ -4,8 +4,8 @@ export default function UnverifiedReports({ reports, onVerify }) {
   const pending = reports.filter((report) => !report.verified).length;
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-5 space-y-3">
-      <div className="flex items-center justify-between gap-3">
+    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div>
           <h2 className="text-sm font-semibold text-slate-700">
             Moderasi Laporan Lapangan Warga

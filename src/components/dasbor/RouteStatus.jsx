@@ -39,7 +39,7 @@ export default function RouteStatus() {
   return (
     <section
       aria-labelledby="routeTitle"
-      className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-5 space-y-3.5"
+      className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-3.5"
     >
       <div className="space-y-0.5">
         <h2 id="routeTitle" className="text-[17px] font-bold text-[#17212f]">
@@ -56,10 +56,14 @@ export default function RouteStatus() {
         {rows.map(({ id, label, status, row, text, Icon, iconClass }) => (
           <li
             key={id}
-            className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border ${row}`}
+            className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl border ${row}`}
           >
-            <span className="text-[13px] font-medium text-slate-800">{label}</span>
-            <span className={`inline-flex items-center gap-1.5 text-xs font-bold shrink-0 ${text}`}>
+            <span className="text-[12.5px] sm:text-[13px] font-medium text-slate-800 leading-snug min-w-0">
+              {label}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold shrink-0 ${text}`}
+            >
               {status}
               <Icon size={16} className={iconClass} aria-hidden="true" />
             </span>

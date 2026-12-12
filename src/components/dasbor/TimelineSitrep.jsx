@@ -14,7 +14,7 @@ export default function TimelineSitrep() {
   return (
     <section
       aria-labelledby="timelineTitle"
-      className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-5 space-y-4"
+      className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
@@ -55,7 +55,7 @@ export default function TimelineSitrep() {
         <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           Pratinjau SitRep
         </p>
-        <pre className="whitespace-pre-wrap break-words text-[12px] leading-relaxed text-slate-700 font-mono">
+        <pre className="whitespace-pre-wrap break-words text-[11px] sm:text-[12px] leading-relaxed text-slate-700 font-mono">
           {sitrep.text}
         </pre>
       </div>
@@ -63,7 +63,7 @@ export default function TimelineSitrep() {
       <button
         type="button"
         onClick={copySitrep}
-        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#169b65] hover:bg-[#118355] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl bg-[#169b65] hover:bg-[#118355] text-white text-[13px] sm:text-sm font-semibold shadow-sm transition-colors cursor-pointer"
       >
         <CopyIcon size={16} aria-hidden="true" />
         <span>Salin Laporan Situasi (SitRep) Format BPBD / WA</span>

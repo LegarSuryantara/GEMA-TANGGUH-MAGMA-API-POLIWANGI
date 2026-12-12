@@ -81,25 +81,25 @@ export default function KpiLogistics() {
   return (
     <section
       aria-labelledby="kpiTitle"
-      className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-5 space-y-5"
+      className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-4 sm:space-y-5"
     >
       <h2 id="kpiTitle" className="sr-only">
         KPI situasi dan monitor logistik posko
       </h2>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
         {tiles.map(({ key, label, value, Icon, card, icon, valueClass }) => (
           <div
             key={key}
-            className={`rounded-xl border p-3.5 space-y-2 ${card}`}
+            className={`rounded-xl border p-3 sm:p-3.5 space-y-1.5 sm:space-y-2 ${card}`}
           >
             <Icon size={16} className={icon} aria-hidden="true" />
             <p
-              className={`text-2xl font-bold leading-none ${valueClass}`}
+              className={`text-lg lg:text-xl xl:text-2xl font-bold leading-tight break-words ${valueClass}`}
             >
               {value}
             </p>
-            <p className="text-[12px] text-slate-600">{label}</p>
+            <p className="text-[11px] sm:text-[12px] text-slate-600">{label}</p>
           </div>
         ))}
       </div>
@@ -110,11 +110,11 @@ export default function KpiLogistics() {
         </h3>
         {LOGISTICS.map(({ label, value, pct, bar, text, aria }) => (
           <div key={label} className="space-y-1.5">
-            <div className="flex items-center justify-between gap-3 text-[12.5px]">
-              <span className="text-slate-700">
+            <div className="flex items-start justify-between gap-3 text-[12px] sm:text-[12.5px]">
+              <span className="text-slate-700 min-w-0">
                 {label}: {value}
               </span>
-              <span className={`font-semibold ${text}`}>{pct}%</span>
+              <span className={`font-semibold shrink-0 ${text}`}>{pct}%</span>
             </div>
             <div
               role="progressbar"
