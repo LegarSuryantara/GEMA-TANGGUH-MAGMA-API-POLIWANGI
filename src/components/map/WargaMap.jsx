@@ -2,28 +2,29 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import L from "leaflet";
 import { useApp } from "../../context/AppContext.jsx";
 import { escapeHtml } from "../../lib/escapeHtml.js";
+import { hazardEventIconHtml } from "../../lib/mapIcons.js";
 import { RAUNG } from "../../lib/raungScene.js";
 import { useBasemap } from "../../lib/useBasemap.js";
 import { renderWargaLayers } from "./mapLayers.js";
 
 // Peta Beranda Warga. Basemap OSM (online) dipasang oleh `useBasemap`.
 const WargaMap = forwardRef(function WargaMap(
-  { layers, shelters, reports, selectedVolcano = null },
+  { layers, shelters, reports, selectedVolcano = null, onSelectVolcano },
   ref
 ) {
-  const { offline, raungStatus } = useApp();
+  const { offline, volcanoes, raungStatus } = useApp();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const groupRef = useRef(null);
-  const volcanoLayerRef = useRef(null);
+  const eventLayerRef = useRef(null);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
     const map = L.map(containerRef.current, {
       center: RAUNG.center,
-      zoom: RAUNG.zoom,
-      minZoom: 10,
+      zoom: 10,
+      minZoom: 4,
       maxZoom: 18,
       zoomControl: false,
       attributionControl: false,
@@ -31,7 +32,7 @@ const WargaMap = forwardRef(function WargaMap(
 
     mapRef.current = map;
     groupRef.current = L.layerGroup().addTo(map);
-    volcanoLayerRef.current = L.layerGroup().addTo(map);
+    eventLayerRef.current = L.layerGroup().addTo(map);
 
     const resize = () => map.invalidateSize();
     window.addEventListener("resize", resize);
@@ -52,7 +53,7 @@ const WargaMap = forwardRef(function WargaMap(
       map.remove();
       mapRef.current = null;
       groupRef.current = null;
-      volcanoLayerRef.current = null;
+      eventLayerRef.current = null;
     };
   }, []);
 
@@ -62,15 +63,23 @@ const WargaMap = forwardRef(function WargaMap(
     const group = groupRef.current;
     if (!group) return;
 
-    renderWargaLayers(group, { layers, shelters, reports, raungStatus, selectedVolcano });
-  }, [layers, shelters, reports, raungStatus, selectedVolcano]);
+    renderWargaLayers(group, {
+      layers,
+      shelters,
+      reports,
+      volcanoes,
+      raungStatus,
+      selectedVolcano,
+      onSelectVolcano,
+    });
+  }, [layers, shelters, reports, volcanoes, raungStatus, selectedVolcano, onSelectVolcano]);
 
   useEffect(() => {
     const map = mapRef.current;
-    const volcanoLayer = volcanoLayerRef.current;
-    if (!map || !volcanoLayer) return;
+    const eventLayer = eventLayerRef.current;
+    if (!map || !eventLayer) return;
 
-    volcanoLayer.clearLayers();
+    eventLayer.clearLayers();
     if (
       !selectedVolcano ||
       !Number.isFinite(selectedVolcano.latitude) ||
@@ -79,25 +88,28 @@ const WargaMap = forwardRef(function WargaMap(
       return;
     }
 
-    const { code, latitude, longitude, name, levelLabel } = selectedVolcano;
-    const sameAsPrimaryRaung = code && raungStatus?.code && code === raungStatus.code;
-    if (!sameAsPrimaryRaung) {
-      L.circleMarker([latitude, longitude], {
-        radius: 9,
-        color: "#b91c1c",
-        weight: 2.5,
-        fillColor: "#f97316",
-        fillOpacity: 0.9,
+    const { kind, latitude, longitude, name, levelLabel } = selectedVolcano;
+
+    // Untuk kategori gunung api, marker sudah digambar sebagai ikon gunung MAGMA di `drawVolcanoMarkers`.
+    if (kind && kind !== "gunung") {
+      L.marker([latitude, longitude], {
+        zIndexOffset: 700,
+        icon: L.divIcon({
+          html: hazardEventIconHtml(kind),
+          className: "",
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+        }),
       })
         .bindPopup(
-          `<strong>${escapeHtml(name || "Lokasi Bahaya")}</strong><br/><span>${escapeHtml(levelLabel || "Status Resmi MAGMA")}</span>`
+          `<strong>${escapeHtml(name || "Lokasi Kejadian")}</strong><br/><span>${escapeHtml(levelLabel || "Sumber: MAGMA Indonesia, PVMBG")}</span>`
         )
-        .addTo(volcanoLayer);
+        .addTo(eventLayer);
     }
 
-    map.flyTo([latitude, longitude], 11, { duration: 0.8 });
+    map.flyTo([latitude, longitude], kind === "gunung" ? 10 : 8, { duration: 0.8 });
   }, [
-    raungStatus?.code,
+    selectedVolcano?.kind,
     selectedVolcano?.code,
     selectedVolcano?.latitude,
     selectedVolcano?.longitude,

@@ -11,7 +11,6 @@ import {
 } from "../../lib/mapIcons.js";
 import {
   EVACUATION_ROUTE,
-  KRB_ZONES,
   PLUME_LABEL_POS,
   RAUNG,
   VONA_CORE,
@@ -21,50 +20,59 @@ import {
 } from "../../lib/raungScene.js";
 
 // Basemap peta tetap OpenStreetMap (dipasang oleh `useBasemap`).
-// Modul ini hanya mengisi layer overlay: KRB, VONA, jalur, posko, laporan.
-// Geometri memakai koordinat geografis [lat, lng], bukan CRS.Simple.
+// Modul ini mengisi marker gunung api MAGMA Indonesia (tanpa lingkaran KRB),
+// rute evakuasi desa, posko, dan laporan warga terverifikasi.
 
-// Zona KRB PVMBG + penanda kawah.
-export function drawKrbPolygons(group, { withVolcano = true, raungStatus = null } = {}) {
-  const center =
-    Number.isFinite(Number(raungStatus?.latitude)) &&
-    Number.isFinite(Number(raungStatus?.longitude))
-      ? [Number(raungStatus.latitude), Number(raungStatus.longitude)]
-      : RAUNG.center;
-
-  KRB_ZONES.forEach((zone) => {
-    const circle = L.circle(center, {
-      radius: zone.radius,
-      color: zone.color,
-      weight: zone.weight,
-      fillColor: zone.fillColor,
-      fillOpacity: zone.fillOpacity,
-    });
-    if (zone.popup) circle.bindPopup(zone.popup);
-    circle.addTo(group);
-  });
-
-  if (withVolcano && raungStatus) {
-    const volcanoName = escapeHtml(raungStatus.name || "Gunung Raung");
-    const statusLine = escapeHtml(raungStatus.levelLabel || "Status Resmi MAGMA");
-    const elevation = raungStatus.elevationM ? `<br/>Elevasi: ${raungStatus.elevationM} mdpl` : "";
-    const since = raungStatus.levelSince ? `<br/>Berlaku sejak: ${escapeHtml(raungStatus.levelSince)}` : "";
-    L.marker(center, {
-      icon: L.divIcon({
-        html: volcanoIconHtml(),
-        className: "",
-        iconSize: [36, 36],
-        iconAnchor: [18, 18],
-      }),
-    })
-      .bindPopup(
-        `<strong>Gunung ${volcanoName}</strong><br/>Status: ${statusLine}${elevation}${since}<br/><small>Sumber: MAGMA Indonesia, PVMBG</small>`
-      )
-      .addTo(group);
-  }
+function buildVolcanoPopup(v) {
+  const name = escapeHtml(v.name || "Gunung Api");
+  const levelLabel = escapeHtml(v.levelLabel || (v.level ? `Level ${v.level}` : "Status Resmi MAGMA"));
+  const elev = v.elevationM ? `<br/>Elevasi: ${v.elevationM} mdpl` : "";
+  const region = [v.regency, v.province].filter(Boolean).map(escapeHtml).join(", ");
+  const regionLine = region ? `<br/>Wilayah: ${region}` : "";
+  const since = v.levelSince ? `<br/>Berlaku sejak: ${escapeHtml(v.levelSince)}` : "";
+  return `<strong>Gunung ${name}</strong><br/>Status: <strong>${levelLabel}</strong>${elev}${regionLine}${since}<br/><small>Sumber: MAGMA Indonesia, PVMBG</small>`;
 }
 
-// Sebaran abu VONA + arah angin (barat daya).
+// Merender seluruh koordinat gunung api dari API MAGMA memakai ikon gunung berwarna sesuai level.
+export function drawVolcanoMarkers(
+  group,
+  { volcanoes = [], raungStatus = null, selectedCode = null, onSelectVolcano } = {}
+) {
+  const list =
+    Array.isArray(volcanoes) && volcanoes.length > 0
+      ? volcanoes
+      : raungStatus
+        ? [raungStatus]
+        : [];
+
+  list.forEach((v) => {
+    const lat = Number(v?.latitude);
+    const lng = Number(v?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+    const isActive = Boolean(selectedCode && v.code === selectedCode);
+    const size = isActive ? 36 : 26;
+    const anchor = size / 2;
+
+    const marker = L.marker([lat, lng], {
+      zIndexOffset: isActive ? 600 : 100,
+      icon: L.divIcon({
+        html: volcanoIconHtml(v.level, isActive),
+        className: "",
+        iconSize: [size, size],
+        iconAnchor: [anchor, anchor],
+      }),
+    }).bindPopup(buildVolcanoPopup(v));
+
+    if (typeof onSelectVolcano === "function" && v.code) {
+      marker.on("click", () => onSelectVolcano(v.code));
+    }
+
+    marker.addTo(group);
+  });
+}
+
+// Sebaran abu VONA + arah angin (hanya ditampilkan bila VONA aktif di data resmi).
 export function drawVonaPlume(group) {
   L.polygon(VONA_PLUME, {
     color: "#94a3b8",
@@ -106,15 +114,22 @@ export function drawVonaPlume(group) {
 // Isi layer peta Beranda Warga.
 export function renderWargaLayers(
   group,
-  { layers = {}, shelters = [], reports = [], raungStatus = null, selectedVolcano = null } = {}
+  {
+    layers = {},
+    shelters = [],
+    reports = [],
+    volcanoes = [],
+    raungStatus = null,
+    selectedVolcano = null,
+    onSelectVolcano,
+  } = {}
 ) {
   group.clearLayers();
 
-  const showingDifferentTarget =
-    selectedVolcano && selectedVolcano.code && selectedVolcano.code !== (raungStatus?.code || "RAU");
-
   if (layers.krb) {
-    drawKrbPolygons(group, { withVolcano: !showingDifferentTarget, raungStatus });
+    const selectedCode =
+      selectedVolcano?.kind === "gunung" ? selectedVolcano.code : raungStatus?.code || "RAU";
+    drawVolcanoMarkers(group, { volcanoes, raungStatus, selectedCode, onSelectVolcano });
   }
   if (layers.vona && raungStatus?.hasVona) {
     drawVonaPlume(group);
@@ -165,9 +180,16 @@ export function renderWargaLayers(
 }
 
 // Isi layer peta Dasbor Relawan.
-export function renderRelawanLayers(group, { shelters = [], raungStatus = null } = {}) {
+export function renderRelawanLayers(
+  group,
+  { shelters = [], volcanoes = [], raungStatus = null } = {}
+) {
   group.clearLayers();
-  drawKrbPolygons(group, { withVolcano: false, raungStatus });
+  drawVolcanoMarkers(group, {
+    volcanoes,
+    raungStatus,
+    selectedCode: raungStatus?.code || "RAU",
+  });
   if (raungStatus?.hasVona) drawVonaPlume(group);
 
   const primary = shelters[0];
@@ -194,3 +216,6 @@ export function renderRelawanLayers(group, { shelters = [], raungStatus = null }
       .addTo(group);
   });
 }
+
+// Ekspor alias demi kompatibilitas bila ada impor lama.
+export { RAUNG };

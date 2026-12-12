@@ -2,11 +2,11 @@
 import { forwardRef } from "react";
 import { useApp } from "../../context/AppContext.jsx";
 import { MAP_LAYER_BUTTONS } from "../../data/hazards.js";
-import { CheckIcon, PlusIcon, WindIcon } from "../common/Icons.jsx";
+import { CheckIcon, PlusIcon } from "../common/Icons.jsx";
 import WargaMap from "../map/WargaMap.jsx";
 
 const MapPanel = forwardRef(function MapPanel(
-  { onOpenLapor, selectedVolcano = null, className = "" },
+  { onOpenLapor, selectedVolcano = null, onSelectVolcano, className = "" },
   mapRef
 ) {
   const {
@@ -46,6 +46,7 @@ const MapPanel = forwardRef(function MapPanel(
           shelters={shelters}
           reports={reports}
           selectedVolcano={selectedVolcano}
+          onSelectVolcano={onSelectVolcano}
         />
 
         {/* Filter Layer */}
@@ -106,29 +107,27 @@ const MapPanel = forwardRef(function MapPanel(
 
         {/* Legenda */}
         <div className="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-sm rounded-xl border border-slate-200/90 shadow-sm px-3.5 py-2.5 text-[11.5px] text-slate-700 space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-3.5 rounded-[3px] bg-[#ef4444]/40 border border-[#dc2626] shrink-0" />
-            <span>KRB III</span>
+          <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 pb-0.5">
+            Status Gunung Api (MAGMA)
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-3.5 rounded-[3px] bg-[#f59e0b]/40 border border-[#d97706] shrink-0" />
-            <span>KRB II</span>
-          </div>
+          {[
+            { label: "Level IV: Awas", color: "#dc2626" },
+            { label: "Level III: Siaga", color: "#f97316" },
+            { label: "Level II: Waspada", color: "#eab308" },
+            { label: "Level I: Normal", color: "#16a34a" },
+          ].map(({ label, color }) => (
+            <div key={label} className="flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+                <path d="M8 2L14.5 13.5H1.5L8 2Z" fill={color} stroke="#ffffff" strokeWidth="1" />
+              </svg>
+              <span>{label}</span>
+            </div>
+          ))}
 
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-3.5 rounded-full bg-slate-300/80 border border-slate-400/50 shrink-0" />
-            <span>Sebaran Abu VONA (Bila Aktif)</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <WindIcon className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-            <span>Arah Angin</span>
-          </div>
-
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pt-0.5">
             <span className="w-3.5 h-1 rounded-full bg-[#169b65] shrink-0" />
-            <span>Jalur Aman</span>
+            <span>Jalur Aman Desa</span>
           </div>
 
           <a

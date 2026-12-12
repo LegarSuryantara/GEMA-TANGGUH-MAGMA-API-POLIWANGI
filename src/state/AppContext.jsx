@@ -733,7 +733,7 @@ export function AppProvider({ children }) {
     };
   }, [residents, shelters, dashboardSummary, isSosAktif]);
 
-  const { raungStatus, latestEruption } = useMemo(() => {
+  const { volcanoes, raungStatus, latestEruption } = useMemo(() => {
     const gun = hazardsPayload?.categories?.find((c) => c.id === "gunung");
     const items = Array.isArray(gun?.items) ? gun.items : [];
     const raung =
@@ -741,6 +741,7 @@ export function AppProvider({ children }) {
       items[0] ||
       null;
     return {
+      volcanoes: items,
       raungStatus: raung,
       latestEruption: gun?.latestEruption || null,
     };
@@ -764,7 +765,7 @@ export function AppProvider({ children }) {
   const value = {
     // state
     user, offline, notifEnabled, notifZoneLabel, hazard, mapLayers,
-    hazardsPayload, hazardsLoading, hazardsError, raungStatus, latestEruption,
+    hazardsPayload, hazardsLoading, hazardsError, volcanoes, raungStatus, latestEruption,
     shelters, residents, reports, timeline, sos, isSosAktif,
     dashboardSummary, pendingVolunteers, offlineQueueCount, syncingQueue,
     toast, kpi, sitrep,
