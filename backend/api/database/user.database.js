@@ -16,6 +16,23 @@ async function createUser(db, data) {
 
 const touchLastLogin = (db, id) => db(TABLE).where({ id }).update({ last_login_at: new Date() });
 
+const listPendingVolunteers = async (db) => {
+  const rows = await db(TABLE)
+    .where({ role: "relawan", is_verified: false })
+    .orderBy("created_at", "asc")
+    .select(PUBLIC_COLUMNS);
+  return rows.map(toPublicUser);
+};
+
+async function verifyVolunteerById(db, id) {
+  const updated = await db(TABLE)
+    .where({ id, role: "relawan" })
+    .update({ is_verified: true, updated_at: new Date() });
+  if (!updated) return null;
+  const row = await findUserById(db, id);
+  return row ? toPublicUser(row) : null;
+}
+
 const toPublicUser = (row) => ({
   id: row.id,
   name: row.name,
@@ -26,4 +43,12 @@ const toPublicUser = (row) => ({
   region: row.region,
 });
 
-module.exports = { findUserByEmail, findUserById, createUser, touchLastLogin, toPublicUser };
+module.exports = {
+  findUserByEmail,
+  findUserById,
+  createUser,
+  touchLastLogin,
+  listPendingVolunteers,
+  verifyVolunteerById,
+  toPublicUser,
+};

@@ -1,79 +1,43 @@
 # GEMA-TANGGUH
 
-Aplikasi informasi kebencanaan geologi berbasis data publik **MAGMA Indonesia (PVMBG)**: frontend PWA React dan backend API Express + MySQL dalam satu repositori.
+Aplikasi web progresif (*Progressive Web App* / PWA) pendukung ketangguhan masyarakat desa (Destana) menghadapi bencana geologi berbasis data publik **MAGMA Indonesia (PVMBG)**: frontend React + Vite + Leaflet + Dexie (antrean luring) yang terintegrasi penuh dengan backend API Express 5 + Knex + MySQL 8.
 
-> **GEMA-TANGGUH bukan kanal peringatan resmi PVMBG.** Level dan status gunung api ditampilkan apa adanya dari sumber resmi. Data contoh pada repositori ini bukan status resmi terkini.
-
----
-
-## Status saat ini
-
-- **Frontend** masih berupa prototipe statis: data berasal dari `src/data/` dan state lokal React. Belum ada pemanggilan API ke backend, dan variabel `VITE_*` belum dibaca kode.
-- **Backend** sudah berjalan dengan autentikasi JWT, cache/pemantau MAGMA, dan notifikasi Web Push.
-- **Integrasi frontend → backend belum tersedia.** Jalankan keduanya sebagai dua aplikasi terpisah.
+> **Disclaimer Resmi:** **GEMA-TANGGUH bukan merupakan kanal peringatan resmi PVMBG.** Seluruh status dan tingkat aktivitas gunung api serta bahaya geologi ditampilkan **apa adanya** dari sumber resmi **MAGMA Indonesia, PVMBG** tanpa pengubahan, penafsiran ulang, ataupun prakiraan status. Laporan warga disajikan pada layer komunitas yang terpisah tegas dari data resmi PVMBG.
 
 ---
 
-## Fitur
+## 1. Masalah yang Diselesaikan & Fitur Utama
 
-**Frontend**
+Saat krisis bencana geologi terjadi di tingkat desa (Destana), warga dan relawan menghadapi tiga kendala kritis: informasi resmi sering tercampur hoaks, koneksi seluler di lereng gunung kerap terputus saat melaporkan hambatan jalur evakuasi, serta evakuasi kelompok rentan (lansia, ibu hamil, penyandang disabilitas) belum terprioritaskan berdasarkan jarak ke zona bahaya.
 
-- Beranda warga: tab gunung api, gempa, tsunami, gerakan tanah, dan anti-hoaks; peta Leaflet; kartu laporan warga.
-- Dasbor relawan: peta shelter, antrean warga, verifikasi laporan, tambah aset/shelter.
-- Login/daftar (UI saja, belum terhubung backend).
-- PWA: manifest, ikon, dan service worker melalui `vite-plugin-pwa`.
-
-**Backend**
-
-- Autentikasi: register dan login (JWT HS256), middleware verifikasi token dan peran.
-- Pemantau MAGMA latar belakang (mode `fixture` atau `live`) dan endpoint `GET /api/magma/hazards`.
-- Notifikasi kedekatan bahaya melalui Web Push (VAPID).
+**Fitur Utama GEMA-TANGGUH:**
+- **Pemantauan 4 Kategori Bahaya Resmi MAGMA (`GET /api/magma/hazards`):** Gunung Api (status Level I–IV, rekomendasi VAR, & letusan VEN), Gempa Bumi, Kajian Gempa Berpotensi Tsunami, dan Gerakan Tanah — seluruhnya diambil melalui server backend ber-cache dengan penanda waktu terbit resmi, waktu sinkronisasi cache (`fetchedAt`), dan peringatan otomatis apabila data cache kedaluwarsa (`stale`) atau luring.
+- **Peringatan Dini Kedekatan Bahaya via Web Push Gratis (VAPID):** Memeriksa koordinat warga ke endpoint publik MAGMA (`/api/public/geohazard/my-location`) untuk mendeteksi Zona KRB Gunung Api & Zona Tsunami resmi, dipadukan dengan filter jarak Haversine (Gempa 100 km, Tsunami 300 km, Gerakan Tanah 25 km). Koordinat dibulatkan 2 desimal (±1 km) demi pelindungan data pribadi.
+- **Laporan Hambatan Lapangan + Antrean Luring Dexie (Offline-First):** Warga terautentikasi dapat melaporkan hambatan jalur evakuasi (*Jalan Longsor/Putus, Bau Belerang, Hujan Abu, Retakan Tanah*) beserta unggahan foto JPEG/PNG maks. 2 MB yang divalidasi ulang dengan `sharp`. Saat luring, laporan tersimpan di IndexedDB (`Dexie`) dengan `clientEventId` unik dan otomatis disinkronkan secara idempoten (`POST /api/reports/sync`) ketika kembali online.
+- **Dasbor Relawan & Destana Action Board (RBAC Relawan Terverifikasi):**
+  - **Skor Prioritas Evakuasi Dinamis (Haversine + Bobot Kerentanan & KRB):** Mengurutkan otomatis prioritas penjemputan `#1, #2, #3...` bagi warga kelompok rentan (data nama & alamat dienkripsi **AES-256-GCM** di basis data).
+  - **Manajemen Okupansi Posko Transaksional:** Mengubah status penjemputan warga (`pending → in_progress → done`) secara otomatis memperbarui keterisian (`occupied/capacity`) titik kumpul evakuasi.
+  - **Moderasi Laporan & Verifikasi Relawan Baru:** Hanya laporan yang telah diverifikasi relawan yang ditampilkan pada peta publik warga.
 
 ---
 
-## Prasyarat
+## 2. Teknologi yang Digunakan (100% Open Source)
 
-- Node.js 20+ (diuji dengan Node 22.14) dan npm.
-- MySQL 8 (lokal atau container Docker). Jika belum ada MySQL, gunakan Docker seperti di bawah.
-- Docker + Docker Compose (opsional, untuk MySQL/backend).
+- **Frontend PWA:** React 18, Vite 6, Tailwind CSS 3, Leaflet + OpenStreetMap (ODbL), Dexie (IndexedDB), `vite-plugin-pwa` (Workbox + W3C Web Push).
+- **Backend API:** Node.js 20+, Express 5, Knex.js + `mysql2` (MySQL 8.4 / MariaDB 10.4+), Joi, `bcryptjs`, `jsonwebtoken` (HS256), `helmet`, `cors`, `express-rate-limit`, `multer` + `sharp`, `sanitize-html`, `web-push` (RFC 8292 VAPID).
 
----
-
-## Struktur repositori
-
-```text
-.
-├─ src/                      # frontend React
-│  ├─ components/            # home, relawan, auth, layout, icons
-│  ├─ pages/                 # BerandaWarga, DasborRelawan, Login
-│  ├─ state/AppContext.jsx   # state lokal aplikasi
-│  ├─ data/                  # data statis prototipe
-│  └─ lib/                   # peta, tile, basemap
-├─ backend/
-│  ├─ app.js                 # entry point Express
-│  ├─ api/                   # routes → controller → service/database
-│  ├─ database/              # migrasi & seed Knex
-│  ├─ tests/                 # tes node:test
-│  └─ .env.example           # template konfigurasi backend
-├─ docker-compose.yml
-├─ vite.config.js
-└─ package.json
-```
+Inventaris lengkap komponen, versi, repositori sumber, dan jenis lisensi tersedia pada [lisensi-runtime.csv](./lisensi-runtime.csv) dan [lisensi-open-source.csv](./lisensi-open-source.csv) (diperbarui melalui `npm run licenses`).
 
 ---
 
-## Menjalankan
+## 3. Petunjuk Instalasi & Menjalankan Lokal
 
-Nama folder proyek: `GEMA-TANGGUH-MAGMA-API-POLIWANGI`. Buka terminal di direktori induk, lalu masuk ke folder proyek:
+### Prasyarat
+- Node.js 20+ dan npm
+- MySQL 8.x atau MariaDB 10.4+ (lokal seperti XAMPP, atau container Docker)
 
-```powershell
-cd GEMA-TANGGUH-MAGMA-API-POLIWANGI
-```
-
-### 1. Siapkan MySQL
-
-Jika belum punya MySQL lokal, jalankan container:
-
+### Langkah 1 — Siapkan Database MySQL
+Buat database kosong bernama `gema_tangguh` (atau jalankan via Docker):
 ```powershell
 docker run -d --name gema-db -p 3306:3306 `
   -e MYSQL_DATABASE=gema_tangguh `
@@ -83,160 +47,100 @@ docker run -d --name gema-db -p 3306:3306 `
   mysql:8.4
 ```
 
-Container yang sudah ada cukup dijalankan ulang: `docker start gema-db`.
-
-### 2. Backend
-
+### Langkah 2 — Konfigurasi & Jalankan Backend (`http://localhost:8084`)
 ```powershell
 cd backend
 copy .env.example .env
+npm install
+npm run vapid          # salin VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY ke backend/.env
+npm run migrate        # menjalankan 10 migrasi tabel
+npm run seed           # mengisi akun demo + data awal posko & kelompok rentan
+npm run dev
 ```
 
 Isi minimal `backend/.env`:
-
 ```env
 APP_PORT=8084
 APP_CORS_ORIGINS=http://localhost:5173
 JWT_SECRET=<minimal 32 karakter acak>
-DATABASE_URL=mysql://gema:gema12345@127.0.0.1:3306/gema_tangguh
+DATABASE_URL=mysql://root@127.0.0.1:3306/gema_tangguh
 MAGMA_MODE=fixture
+MAGMA_BASE_URL=https://vsi.esdm.go.id/data
+APP_DATA_KEY=<64 karakter hex: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))">
 ```
+> **Mengaktifkan Data MAGMA Asli (`MAGMA_MODE=live`):** Ubah `MAGMA_MODE=live` di `backend/.env`, lalu isi `MAGMA_APP_ID` dan `MAGMA_SECRET_KEY` resmi dari panitia (jangan pernah menaruhnya di frontend atau meng-commit `.env`). Token Manager backend secara otomatis mematuhi batas login maksimal **1x/jam** dengan menyimpan token terenkripsi dan cooldown di database.
 
-Buat `JWT_SECRET`:
-
+### Langkah 3 — Konfigurasi & Jalankan Frontend (`http://localhost:5173`)
+Buka terminal kedua di root repositori:
 ```powershell
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-```
-
-Lalu jalankan migrasi, seed, dan server:
-
-```powershell
-npm install
-npx knex migrate:latest
-npx knex seed:run
-npm run dev
-```
-
-Backend berjalan di `http://localhost:8084`. Verifikasi dengan `curl http://localhost:8084/api/health` → `{"status":"ok"}`.
-
-**Alternatif Docker Compose** (MySQL + backend dalam container):
-
-```powershell
-# dari root repositori GEMA-TANGGUH-MAGMA-API-POLIWANGI
-copy backend\.env.example backend\.env   # isi JWT_SECRET, DB_PASSWORD, DB_USER, DB_DATABASE, DATABASE_URL
-docker compose --env-file backend/.env up -d --build db backend
-docker compose exec backend npx knex seed:run
-```
-
-Backend tetap tersedia di `http://localhost:8084`. Migrasi dijalankan otomatis oleh container.
-
-> Service `web` pada `docker-compose.yml` belum dapat dibangun karena `deploy/frontend.Dockerfile` belum ada. Jalankan frontend secara native (langkah 3).
-
-### 3. Frontend
-
-```powershell
-cd ..    # kembali ke root repositori GEMA-TANGGUH-MAGMA-API-POLIWANGI
+copy .env.example .env
+# Pastikan VITE_USE_MOCK=false, VITE_API_BASE_URL=http://localhost:8084,
+# dan VITE_VAPID_PUBLIC_KEY sama dengan VAPID_PUBLIC_KEY di backend/.env
 npm install
 npm run dev
 ```
 
-Buka `http://localhost:5173`.
-
-Perintah lain:
-
-```powershell
-npm run build      # build produksi ke dist/
-npm run preview    # pratinjau build produksi
-```
-
 ---
 
-## Konfigurasi environment
+## 4. Akun Demo
 
-**Backend (`backend/.env`)** — salin dari `backend/.env.example`.
+Tersedia setelah menjalankan `npm run seed` di folder `backend` (hanya untuk keperluan demonstrasi):
 
-| Variabel | Contoh | Keterangan |
-|---|---|---|
-| `APP_PORT` | `8084` | Port backend |
-| `APP_CORS_ORIGINS` | `http://localhost:5173` | Origin frontend yang diizinkan |
-| `JWT_SECRET` | `<acak>` | **Wajib**, minimal 32 karakter |
-| `JWT_EXPIRE` | `3600` | Masa berlaku token (detik) |
-| `DATABASE_URL` | `mysql://gema:...@127.0.0.1:3306/gema_tangguh` | **Wajib** |
-| `MAGMA_MODE` | `fixture` | `fixture` = data contoh tanpa kuota; `live` = API MAGMA asli |
-| `MAGMA_APP_ID` / `MAGMA_SECRET_KEY` | | Wajib hanya bila `MAGMA_MODE=live` |
-| `APP_DATA_KEY` | 64 karakter hex | Wajib bila `MAGMA_MODE=live` |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | | Opsional; isi ketiganya bersamaan untuk mengaktifkan Web Push |
-| `DB_USER` / `DB_PASSWORD` / `DB_DATABASE` | `gema` / `<rahasia>` / `gema_tangguh` | Khusus `docker compose` |
-
-**Frontend (`.env`)** — salin dari `.env.example` bila belum ada. Semua nilai bersifat publik.
-
-| Variabel | Contoh | Keterangan |
-|---|---|---|
-| `VITE_USE_MOCK` | `true` | Rencana switch mock/backend; **belum dipakai kode saat ini** |
-| `VITE_API_BASE_URL` | `http://localhost:8084` | Basis URL backend; **belum dipakai kode saat ini** |
-| `VITE_VAPID_PUBLIC_KEY` | | Kunci publik VAPID; **belum dipakai kode saat ini** |
-
-Jangan pernah menaruh App ID, Secret Key, atau token MAGMA di frontend. Rahasia hanya di `backend/.env`.
-
----
-
-## Akun demo
-
-Tersedia setelah `npx knex seed:run`. Hanya untuk demo/uji API.
-
-| Peran | Email | Kata sandi |
-|---|---|---|
-| warga | `warga@demo.id` | `warga123` |
-| relawan (terverifikasi) | `relawan@demo.id` | `relawan123` |
-
-Contoh uji login:
-
-```powershell
-curl -X POST http://localhost:8084/api/auth/login `
-  -H "Content-Type: application/json" `
-  -d '{"email":"warga@demo.id","password":"warga123"}'
-```
-
----
-
-## Endpoint backend
-
-| Method | Path | Akses | Keterangan |
+| Peran | Email | Kata Sandi | Hak Akses |
 |---|---|---|---|
-| GET | `/api/health` | Publik | Cek status server |
-| POST | `/api/auth/register` | Publik | Registrasi pengguna |
-| POST | `/api/auth/login` | Publik | Login, mengembalikan JWT |
-| GET | `/api/magma/hazards` | Publik | Data bahaya dari cache MAGMA |
-| GET | `/api/notifications/public-key` | Publik | Kunci publik VAPID |
-| POST | `/api/notifications/subscribe` | Login | Simpan langganan push (maks. 10/jam) |
-| DELETE | `/api/notifications/subscribe` | Login | Hapus langganan push |
+| `warga` | `warga@demo.id` | `warga123` | Pantau bahaya MAGMA, langganan Web Push, kirim laporan lapangan & antrean luring |
+| `relawan` (terverifikasi) | `relawan@demo.id` | `relawan123` | Akses penuh Dasbor Relawan, kelompok rentan, kelola posko, & verifikasi laporan/relawan |
 
 ---
 
-## Tes
+## 5. Daftar Endpoint REST API Backend
 
-Tes backend membutuhkan MySQL yang berjalan dan memakai database `<nama DB>_test`.
-
-```powershell
-cd backend
-npm test
-```
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| `GET` | `/api/health` | Publik | Pemeriksaan status server |
+| `POST` | `/api/auth/register` | Publik (Rate-limited) | Registrasi pengguna (`warga` / `relawan`) |
+| `POST` | `/api/auth/login` | Publik (Rate-limited) | Login pengguna, mengembalikan JWT `HS256` |
+| `GET` | `/api/auth/me` | Login (`verifyToken`) | Profil sesi pengguna aktif |
+| `GET` | `/api/auth/volunteers/pending` | Relawan Terverifikasi | Daftar pendaftar relawan yang menunggu persetujuan |
+| `PATCH` | `/api/auth/volunteers/:id/verify` | Relawan Terverifikasi | Menyetujui akun relawan baru |
+| `GET` | `/api/magma/hazards` | Publik | 4 kategori bahaya dari `magma_cache` beserta atribusi & status `stale` |
+| `GET` | `/api/notifications/public-key` | Publik | Kunci publik VAPID Web Push |
+| `POST` | `/api/notifications/subscribe` | Login (`verifyToken`) | Simpan langganan Web Push & cek zona resmi MAGMA `my-location` |
+| `DELETE` | `/api/notifications/subscribe` | Login (`verifyToken`) | Hapus langganan Web Push |
+| `GET` | `/api/shelters` | Publik | Daftar titik kumpul / posko evakuasi beserta kapasitas |
+| `POST` / `PATCH` | `/api/shelters` / `/:id` | Relawan Terverifikasi | Tambah / perbarui kapasitas & status posko evakuasi |
+| `GET` | `/api/dasbor/summary` | Relawan Terverifikasi | Ringkasan KPI Dasbor Relawan (warga rentan, posko, moderasi laporan) |
+| `GET` / `POST` | `/api/residents` | Relawan Terverifikasi | Daftar terurut skor prioritas Haversine & tambah warga kelompok rentan |
+| `PATCH` | `/api/residents/:id/status` | Relawan Terverifikasi | Transisi status jemput warga & update okupansi posko secara transaksional |
+| `GET` | `/api/reports` | Publik / Relawan | Laporan lapangan terverifikasi (atau seluruh laporan bagi relawan) |
+| `POST` | `/api/reports` | Login (`verifyToken`) | Kirim laporan lapangan + unggah foto JPEG/PNG <= 2 MB (divalidasi `sharp`) |
+| `POST` | `/api/reports/sync` | Login (`verifyToken`) | Sinkronisasi batch antrean luring secara idempoten (`clientEventId`) |
+| `PATCH` | `/api/reports/:id/verify` | Relawan Terverifikasi | Verifikasi laporan warga agar tampil di peta publik |
 
 ---
 
-## Troubleshooting
+## 6. Deployment Produksi HTTPS & Pengujian
 
-- **Port dipakai** — hentikan proses lama, atau jalankan `npm run dev -- --port 5174` untuk frontend.
-- **`ECONNREFUSED` ke MySQL** — pastikan container/DB berjalan dan `DATABASE_URL` benar.
-- **Konfigurasi `.env` tidak valid** — periksa `JWT_SECRET` (min. 32 karakter) dan `DATABASE_URL`.
-- **`docker compose up` gagal** — bangun hanya `db backend`; service `web` belum punya Dockerfile.
-- **Peta abu-abu** — tile OpenStreetMap memerlukan internet.
-- **Login di frontend tidak memanggil backend** — memang belum terintegrasi; gunakan curl/Postman untuk menguji API.
+- **Docker Compose Satu Perintah (Mode Server / Posko):**
+  ```powershell
+  docker compose --env-file backend/.env up -d --build
+  ```
+  Membuka aplikasi di `http://localhost:8080` (Nginx meneruskan `/api/*` ke container `backend`).
+- **Cloud HTTPS (Render / Railway + Aiven MySQL):**
+  Gunakan blueprint [render.yaml](./render.yaml). Aktifkan `DATABASE_SSL=1` untuk koneksi terenkripsi ke Aiven MySQL, atur `APP_CORS_ORIGINS` ke URL HTTPS frontend, dan isi variabel rahasia (`MAGMA_APP_ID`, `MAGMA_SECRET_KEY`, `JWT_SECRET`, `APP_DATA_KEY`, `VAPID_*`) melalui dashboard environment penyedia cloud.
+- **Menjalankan Rangkaian Tes & Audit Keamanan:**
+  ```powershell
+  cd backend
+  npm test                     # 250+ pengujian unit & integrasi (RBAC, enkripsi, MAGMA, upload, sync)
+  npm audit                    # audit keamanan dependensi backend
+  cd ..
+  npm audit --omit=dev         # audit keamanan dependensi runtime frontend
+  npm run build                # verifikasi bundle produksi PWA
+  ```
 
 ---
 
-## Atribusi & lisensi
+## 7. Deklarasi Penggunaan Asisten Kecerdasan Artifisial & Atribusi
 
-Sumber data: **MAGMA Indonesia, PVMBG**. Untuk penggunaan nyata, patuhi ketentuan lisensi/atribusi data MAGMA/PVMBG serta kanal resmi BMKG/BPBD.
-
-Laporan lisensi dependensi tersedia di `lisensi-open-source.csv` dan `lisensi-runtime.csv`. Proyek ini berstatus `UNLICENSED` (privat).
+- **Atribusi Data Resmi:** Seluruh data kebencanaan geologi bersumber dari **MAGMA Indonesia, PVMBG** (`https://magma.esdm.go.id`) — Pusat Vulkanologi dan Mitigasi Bencana Geologi, Badan Geologi, Kementerian ESDM. Peta dasar menggunakan **OpenStreetMap** (`© OpenStreetMap contributors`, lisensi ODbL).
+- **Deklarasi Asisten AI (Sesuai Ketentuan Teknis Bab 9):** Dalam pengembangan aplikasi ini, tim memanfaatkan asisten kecerdasan artifisial (**Google Antigravity / Gemini** dan **Claude**) sebagai alat bantu penyusunan struktur kode boilerplate, penulisan pengujian otomatis (`node:test`), peninjauan keamanan validasi input/berkas, serta perapian dokumentasi teknis. Seluruh arsitektur sistem, logika bisnis, kepatuhan aturan atribusi PVMBG, dan pengujian akhir diverifikasi serta dipertanggungjawabkan sepenuhnya oleh anggota tim.

@@ -6,6 +6,11 @@ const { errorHandler } = require("./api/middleware/error.middleware");
 const { createAuthRouter } = require("./api/routes/auth.routes");
 const { createMagmaRouter } = require("./api/routes/magma.routes");
 const { createNotificationRouter } = require("./api/routes/notification.routes");
+const { createShelterRouter } = require("./api/routes/shelter.routes");
+const { createResidentRouter } = require("./api/routes/resident.routes");
+const { createReportRouter } = require("./api/routes/report.routes");
+const { verifyToken, requireVerifiedRelawan } = require("./api/middleware/auth.middleware");
+const { summary: dashboardSummary } = require("./api/controller/resident.controller");
 const { createMagmaClient } = require("./api/service/magma.client.service");
 
 // config: hasil loadConfig(). db: instance Knex (lihat api/config/database.config.js).
@@ -17,16 +22,30 @@ function createApp(config, db, deps = {}) {
     getPublic: (...args) => (defaultClient ??= createMagmaClient({ config, tokens: null })).getPublic(...args),
   };
   const app = express();
+  if (config?.isProduction) {
+    // Penting di belakang reverse proxy HTTPS (Railway / Render) agar IP rate-limit akurat.
+    app.set("trust proxy", 1);
+  }
 
   app.use(helmet());
   // Hanya origin di APP_CORS_ORIGINS yang boleh memanggil API dari browser.
-  app.use(cors({ origin: config.app.corsOrigins }));
+  app.use(cors({ origin: config?.app?.corsOrigins ?? [] }));
   app.use(express.json({ limit: "100kb" }));
 
+  const depsWithClient = { config, db, magmaClient };
   app.get("/api/health", (req, res) => res.json({ status: "ok" }));
   app.use("/api/auth", createAuthRouter({ config, db }));
   app.use("/api/magma", createMagmaRouter({ config, db }));
-  app.use("/api/notifications", createNotificationRouter({ config, db, magmaClient }));
+  app.use("/api/notifications", createNotificationRouter(depsWithClient));
+  app.use("/api/shelters", createShelterRouter({ config, db }));
+  app.use("/api/residents", createResidentRouter({ config, db, magmaClient }));
+  app.use("/api/reports", createReportRouter({ config, db }));
+  app.get(
+    "/api/dasbor/summary",
+    verifyToken({ config, db }),
+    requireVerifiedRelawan({ config }),
+    dashboardSummary({ config, db }),
+  );
 
   app.use((req, res) => res.status(404).json({ message: "Not found" }));
   app.use(errorHandler);
@@ -35,7 +54,8 @@ function createApp(config, db, deps = {}) {
 }
 
 if (require.main === module) {
-  require("dotenv").config({ quiet: true });
+  require("node:dns").setDefaultResultOrder("ipv4first");
+  require("dotenv").config({ path: require("node:path").join(__dirname, ".env"), quiet: true });
   const { loadConfig } = require("./api/config/env.config");
   const { createDb } = require("./api/config/database.config");
   const { createMagmaTokenManager } = require("./api/service/magma.token.service");

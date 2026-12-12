@@ -87,6 +87,8 @@ export default function TambahModal({ onClose }) {
       name: trimmedName,
       address: address.trim(),
       tags: [...kategori, ...alat],
+      coordinate,
+      krbZone: zona,
     });
 
     setName("");

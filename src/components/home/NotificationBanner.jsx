@@ -2,7 +2,7 @@ import { useApp } from "../../state/AppContext.jsx";
 import { BellIcon } from "../icons/Icons.jsx";
 
 export default function NotificationBanner() {
-  const { notifEnabled, toggleNotification } = useApp();
+  const { notifEnabled, notifZoneLabel, toggleNotification } = useApp();
 
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-5 py-3 rounded-xl bg-[#eefbf3] border border-[#9ce2be] transition-all">
@@ -12,8 +12,8 @@ export default function NotificationBanner() {
         </span>
         <span className="text-sm sm:text-[15px] font-medium text-[#17212f]">
           {notifEnabled
-            ? "Peringatan Dini Kedekatan Bahaya Aktif — Memantau Zona KRB II Gunung Raung"
-            : "Aktifkan Peringatan Dini Kedekatan Bahaya"}
+            ? `Peringatan Dini Kedekatan Bahaya Aktif${notifZoneLabel ? ` — ${notifZoneLabel}` : " (Web Push VAPID)"}`
+            : "Aktifkan Peringatan Dini Kedekatan Bahaya (Web Push Gratis)"}
         </span>
       </div>
 

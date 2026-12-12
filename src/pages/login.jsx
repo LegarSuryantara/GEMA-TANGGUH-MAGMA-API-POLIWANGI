@@ -12,19 +12,33 @@ const ROLES = [
 ];
 
 export default function Login() {
-  const { showToast } = useApp();
+  const { loginUser, registerUser, showToast } = useApp();
   const [mode, setMode] = useState("masuk");
   const [role, setRole] = useState("relawan");
   const [nama, setNama] = useState("");
   const [email, setEmail] = useState("");
-  const [pass, setPass] = useState("••••••••••••");
+  const [pass, setPass] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    // Demo: belum ada autentikasi nyata. Ganti dengan panggilan API login/register.
-    const roleLabel = ROLES.find((r) => r.id === role).label;
-    navigate(role === "relawan" ? "/relawan" : "/");
-    showToast(`Berhasil ${mode === "masuk" ? "masuk" : "mendaftar"} sebagai ${roleLabel}`);
+    setLoading(true);
+    try {
+      const signedIn =
+        mode === "masuk"
+          ? await loginUser({ email: email.trim(), password: pass, role })
+          : await registerUser({
+              name: nama.trim(),
+              email: email.trim(),
+              password: pass,
+              role,
+            });
+      navigate(signedIn?.role === "relawan" ? "/relawan" : "/");
+    } catch (err) {
+      showToast(err.message || "Autentikasi gagal");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

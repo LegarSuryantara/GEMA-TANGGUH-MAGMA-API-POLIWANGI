@@ -8,12 +8,21 @@ const NAV = [
 
 const VIEW_ACTIVE = { beranda: "warga", dasbor: "relawan" };
 
-export default function Header({ view = "beranda", onToggleAuth }) {
-  const { offline, toggleOffline, sos } = useApp();
-  const isAuth = view === "auth";
-  const active = VIEW_ACTIVE[view];
+export default function Header({ view = "beranda", active, onToggleAuth }) {
+  const {
+    user,
+    logoutUser,
+    offline,
+    toggleOffline,
+    sos,
+    offlineQueueCount,
+    syncingQueue,
+    syncOfflineQueue,
+  } = useApp();
+  const isAuth = view === "auth" || active === "login";
+  const currentTab = active || VIEW_ACTIVE[view];
   const authHref = isAuth ? "#/" : "#/masuk";
-  const sosBaru = sos.status === "menunggu";
+  const sosBaru = sos?.status === "menunggu";
 
   // Tombol auth memakai router bila handler tersedia; href tetap ada untuk aksesibilitas.
   const handleAuthClick = (event) => {
@@ -72,14 +81,14 @@ export default function Header({ view = "beranda", onToggleAuth }) {
             <a
               key={item.id}
               href={item.href}
-              aria-current={active === item.id ? "page" : undefined}
+              aria-current={currentTab === item.id ? "page" : undefined}
               aria-label={
                 item.id === "relawan" && sosBaru
                   ? `${item.label} — 1 SOS baru`
                   : undefined
               }
               className={`nav-tab h-full px-1.5 sm:px-3 text-[13px] sm:text-sm md:text-[15px] flex items-center whitespace-nowrap transition-colors ${
-                active === item.id
+                currentTab === item.id
                   ? "active"
                   : "text-slate-600 hover:text-slate-900"
               }`}
@@ -103,18 +112,51 @@ export default function Header({ view = "beranda", onToggleAuth }) {
         </nav>
 
         <div className="flex items-center gap-2">
-          <a
-            href={authHref}
-            onClick={handleAuthClick}
-            title={isAuth ? "Kembali ke Aplikasi" : "Masuk / Daftar"}
-            aria-label={isAuth ? "Kembali ke Aplikasi" : "Masuk atau Daftar"}
-            className="hidden sm:inline-flex items-center gap-1.5 p-2 lg:px-3 lg:py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/80 transition-colors border border-slate-200/80"
-          >
-            <UserIcon size={14} />
-            <span className="hidden lg:inline">
-              {isAuth ? "Kembali ke Aplikasi" : "Masuk / Daftar"}
-            </span>
-          </a>
+          {offlineQueueCount > 0 && (
+            <button
+              type="button"
+              onClick={syncOfflineQueue}
+              disabled={offline || syncingQueue || !user}
+              title="Antrean laporan luring di IndexedDB (Dexie)"
+              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-orange-50 border border-orange-200 text-orange-800 hover:bg-orange-100 disabled:opacity-70 cursor-pointer"
+            >
+              <span>{syncingQueue ? "Menyinkronkan..." : `Antrean Luring: ${offlineQueueCount}`}</span>
+            </button>
+          )}
+
+          {user ? (
+            <div className="hidden sm:inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                <UserIcon size={13} />
+                <span className="max-w-[120px] truncate">{user.name}</span>
+                <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-white/90 text-emerald-700 border border-emerald-200">
+                  {user.role === "relawan"
+                    ? user.isVerified
+                      ? "Relawan ✓"
+                      : "Menunggu"
+                    : "Warga"}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={logoutUser}
+                className="px-2.5 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/80 border border-slate-200/80 cursor-pointer"
+              >
+                Keluar
+              </button>
+            </div>
+          ) : (
+            <a
+              href={authHref}
+              onClick={handleAuthClick}
+              title={isAuth ? "Kembali ke Aplikasi" : "Masuk / Daftar"}
+              aria-label={isAuth ? "Kembali ke Aplikasi" : "Masuk atau Daftar"}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/80 transition-colors border border-slate-200/80"
+            >
+              <UserIcon size={14} />
+              <span>{isAuth ? "Kembali ke Aplikasi" : "Masuk / Daftar"}</span>
+            </a>
+          )}
 
           <button
             type="button"
@@ -142,6 +184,29 @@ export default function Header({ view = "beranda", onToggleAuth }) {
             </span>
           </button>
         </div>
+      </div>
+
+      <div className="sm:hidden border-t border-slate-100 px-4 py-1.5 flex items-center justify-between bg-slate-50/70 text-xs">
+        <span className="text-slate-600 truncate">
+          {user ? `${user.name} (${user.role})` : "Sumber: MAGMA Indonesia, PVMBG"}
+        </span>
+        {user ? (
+          <button
+            type="button"
+            onClick={logoutUser}
+            className="font-medium text-rose-600 hover:underline cursor-pointer"
+          >
+            Keluar
+          </button>
+        ) : (
+          <a
+            href={authHref}
+            onClick={handleAuthClick}
+            className="font-medium text-[#129460] hover:underline"
+          >
+            {isAuth ? "Kembali ke Aplikasi" : "Masuk / Daftar"}
+          </a>
+        )}
       </div>
     </header>
   );

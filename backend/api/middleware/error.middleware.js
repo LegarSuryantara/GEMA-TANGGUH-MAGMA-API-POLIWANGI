@@ -1,5 +1,6 @@
 // Penanganan error terakhir. Detail internal (stack, query SQL) hanya ke log server,
 // tidak pernah ke klien.
+const multer = require("multer");
 const { HttpError } = require("../helpers/http.error.helper");
 
 // Error dari express.json() (body-parser).
@@ -13,6 +14,13 @@ const BODY_ERRORS = {
 function errorHandler(err, req, res, next) {
   if (err instanceof HttpError) {
     return res.status(err.status).json({ message: err.message });
+  }
+  if (err instanceof multer.MulterError) {
+    const message =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "Ukuran foto maksimal 2 MB."
+        : "Unggahan berkas tidak valid.";
+    return res.status(400).json({ message });
   }
   if (BODY_ERRORS[err.type]) {
     const [status, message] = BODY_ERRORS[err.type];
