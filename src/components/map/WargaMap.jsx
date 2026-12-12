@@ -1,19 +1,21 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import L from "leaflet";
 import { useApp } from "../../context/AppContext.jsx";
+import { escapeHtml } from "../../lib/escapeHtml.js";
 import { RAUNG } from "../../lib/raungScene.js";
 import { useBasemap } from "../../lib/useBasemap.js";
 import { renderWargaLayers } from "./mapLayers.js";
 
 // Peta Beranda Warga. Basemap OSM (online) dipasang oleh `useBasemap`.
 const WargaMap = forwardRef(function WargaMap(
-  { layers, shelters, reports },
+  { layers, shelters, reports, selectedVolcano = null },
   ref
 ) {
-  const { offline } = useApp();
+  const { offline, raungStatus } = useApp();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const groupRef = useRef(null);
+  const volcanoLayerRef = useRef(null);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -29,6 +31,7 @@ const WargaMap = forwardRef(function WargaMap(
 
     mapRef.current = map;
     groupRef.current = L.layerGroup().addTo(map);
+    volcanoLayerRef.current = L.layerGroup().addTo(map);
 
     const resize = () => map.invalidateSize();
     window.addEventListener("resize", resize);
@@ -49,6 +52,7 @@ const WargaMap = forwardRef(function WargaMap(
       map.remove();
       mapRef.current = null;
       groupRef.current = null;
+      volcanoLayerRef.current = null;
     };
   }, []);
 
@@ -58,8 +62,44 @@ const WargaMap = forwardRef(function WargaMap(
     const group = groupRef.current;
     if (!group) return;
 
-    renderWargaLayers(group, { layers, shelters, reports });
-  }, [layers, shelters, reports]);
+    renderWargaLayers(group, { layers, shelters, reports, raungStatus });
+  }, [layers, shelters, reports, raungStatus]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const volcanoLayer = volcanoLayerRef.current;
+    if (!map || !volcanoLayer) return;
+
+    volcanoLayer.clearLayers();
+    if (
+      !selectedVolcano ||
+      !Number.isFinite(selectedVolcano.latitude) ||
+      !Number.isFinite(selectedVolcano.longitude)
+    ) {
+      return;
+    }
+
+    const { latitude, longitude, name, levelLabel } = selectedVolcano;
+    L.circleMarker([latitude, longitude], {
+      radius: 9,
+      color: "#b91c1c",
+      weight: 2.5,
+      fillColor: "#f97316",
+      fillOpacity: 0.9,
+    })
+      .bindPopup(
+        `<strong>${escapeHtml(name || "Lokasi Bahaya")}</strong><br/><span>${escapeHtml(levelLabel || "Status Resmi MAGMA")}</span>`
+      )
+      .addTo(volcanoLayer);
+
+    map.flyTo([latitude, longitude], 11, { duration: 0.8 });
+  }, [
+    selectedVolcano?.code,
+    selectedVolcano?.latitude,
+    selectedVolcano?.longitude,
+    selectedVolcano?.name,
+    selectedVolcano?.levelLabel,
+  ]);
 
   useImperativeHandle(
     ref,

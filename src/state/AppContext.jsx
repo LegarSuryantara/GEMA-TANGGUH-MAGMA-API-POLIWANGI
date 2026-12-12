@@ -93,7 +93,7 @@ export function AppProvider({ children }) {
   const [shelters, setShelters] = useState(USE_MOCK ? INITIAL_SHELTERS : []);
   const [residents, setResidents] = useState(USE_MOCK ? INITIAL_RESIDENTS : []);
   const [reports, setReports] = useState(USE_MOCK ? INITIAL_REPORTS : []);
-  const [timeline, setTimeline] = useState(INITIAL_TIMELINE);
+  const [timeline, setTimeline] = useState(USE_MOCK ? INITIAL_TIMELINE : []);
   // SOS keluarga: simulasi prototipe di sisi klien (belum ada endpoint backend).
   const [sos, setSos] = useState({ status: "idle" });
   const [dashboardSummary, setDashboardSummary] = useState(null);
@@ -733,9 +733,22 @@ export function AppProvider({ children }) {
     };
   }, [residents, shelters, dashboardSummary, isSosAktif]);
 
+  const { raungStatus, latestEruption } = useMemo(() => {
+    const gun = hazardsPayload?.categories?.find((c) => c.id === "gunung");
+    const items = Array.isArray(gun?.items) ? gun.items : [];
+    const raung =
+      items.find((v) => v.code === "RAU" || /raung/i.test(v.name)) ||
+      items[0] ||
+      null;
+    return {
+      raungStatus: raung,
+      latestEruption: gun?.latestEruption || null,
+    };
+  }, [hazardsPayload]);
+
   const sitrep = useMemo(
-    () => buildSitrep({ kpi, shelters, timeline, reports }),
-    [kpi, shelters, timeline, reports]
+    () => buildSitrep({ kpi, shelters, timeline, reports, raungStatus, latestEruption }),
+    [kpi, shelters, timeline, reports, raungStatus, latestEruption]
   );
 
   // Salin teks SitRep ke clipboard (format BPBD / WhatsApp).
@@ -751,7 +764,7 @@ export function AppProvider({ children }) {
   const value = {
     // state
     user, offline, notifEnabled, notifZoneLabel, hazard, mapLayers,
-    hazardsPayload, hazardsLoading, hazardsError,
+    hazardsPayload, hazardsLoading, hazardsError, raungStatus, latestEruption,
     shelters, residents, reports, timeline, sos, isSosAktif,
     dashboardSummary, pendingVolunteers, offlineQueueCount, syncingQueue,
     toast, kpi, sitrep,

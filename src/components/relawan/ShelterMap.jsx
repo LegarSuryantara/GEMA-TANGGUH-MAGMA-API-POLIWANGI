@@ -6,7 +6,7 @@ import { useApp } from "../../state/AppContext.jsx";
 import { renderRelawanLayers } from "../map/mapLayers.js";
 
 export default function ShelterMap({ shelters, framed = true }) {
-  const { offline } = useApp();
+  const { offline, raungStatus } = useApp();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const groupRef = useRef(null);
@@ -53,8 +53,8 @@ export default function ShelterMap({ shelters, framed = true }) {
     const group = groupRef.current;
     if (!group) return;
 
-    renderRelawanLayers(group, { shelters });
-  }, [shelters]);
+    renderRelawanLayers(group, { shelters, raungStatus });
+  }, [shelters, raungStatus]);
 
   // Tanpa frame: dipakai saat induk sudah menyediakan kartu & ukuran peta.
   if (!framed) {

@@ -63,7 +63,24 @@ export default function BerandaWarga() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Map - Full Width */}
         <div className="lg:col-span-12">
-          <MapPanel ref={mapRef} onOpenLapor={handleOpenLapor} />
+          <MapPanel
+            ref={mapRef}
+            onOpenLapor={handleOpenLapor}
+            selectedVolcano={
+              hazard !== "hoaks" &&
+              liveHazard &&
+              Number.isFinite(liveHazard.latitude) &&
+              Number.isFinite(liveHazard.longitude)
+                ? {
+                    code: liveHazard.selectedCode || liveHazard.id,
+                    name: liveHazard.title,
+                    levelLabel: liveHazard.level,
+                    latitude: liveHazard.latitude,
+                    longitude: liveHazard.longitude,
+                  }
+                : null
+            }
+          />
         </div>
 
         {/* Cards - Sejajar dengan Map */}
@@ -72,10 +89,14 @@ export default function BerandaWarga() {
             <AntiHoaksCard />
           ) : (
             <HazardStatusCard
-              data={liveHazard || HAZARD_DATA[hazardKey]}
+              data={USE_MOCK ? HAZARD_DATA[hazardKey] : liveHazard}
               isLiveModel={Boolean(liveHazard)}
-              loading={hazardsLoading && !liveHazard}
-              errorMessage={!liveHazard ? hazardsError : ""}
+              loading={!USE_MOCK && hazardsLoading && !liveHazard}
+              errorMessage={
+                !USE_MOCK && !liveHazard
+                  ? hazardsError || "Menunggu data cache resmi MAGMA Indonesia, PVMBG."
+                  : ""
+              }
               onSelectVolcano={setSelectedVolcanoCode}
             />
           )}

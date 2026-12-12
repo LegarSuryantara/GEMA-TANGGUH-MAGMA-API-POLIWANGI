@@ -29,20 +29,26 @@ export default function TimelineSitrep() {
       </div>
 
       <ol className="border-l-2 border-slate-200 ml-1.5 pl-4 space-y-3.5">
-        {timeline.map((item, index) => (
-          <li key={`${item.time}-${index}`} className="relative pl-5">
-            <span
-              className="absolute -left-[17px] top-1 w-3 h-3 rounded-full ring-4 ring-white"
-              style={{ backgroundColor: TONE[item.tone] ?? TONE.slate }}
-            />
-            <p className="text-[11px] font-semibold text-slate-500">
-              {item.time}
-            </p>
-            <p className="text-[13px] text-slate-800 leading-snug">
-              {item.text}
-            </p>
+        {timeline.length === 0 ? (
+          <li className="text-xs text-slate-500">
+            Belum ada aktivitas lapangan tercatat pada sesi ini.
           </li>
-        ))}
+        ) : (
+          timeline.map((item, index) => (
+            <li key={`${item.time}-${index}`} className="relative pl-5">
+              <span
+                className="absolute -left-[17px] top-1 w-3 h-3 rounded-full ring-4 ring-white"
+                style={{ backgroundColor: TONE[item.tone] ?? TONE.slate }}
+              />
+              <p className="text-[11px] font-semibold text-slate-500">
+                {item.time}
+              </p>
+              <p className="text-[13px] text-slate-800 leading-snug">
+                {item.text}
+              </p>
+            </li>
+          ))
+        )}
       </ol>
 
       <div className="rounded-xl bg-[#f4f6f8] border border-slate-200/80 p-3.5 space-y-2">

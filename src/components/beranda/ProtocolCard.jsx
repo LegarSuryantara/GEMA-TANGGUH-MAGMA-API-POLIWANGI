@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { useApp } from "../../context/AppContext.jsx";
 
 const STEPS = [
-  "Gunakan masker basah / N95 (hujan abu SW)",
+  "Siapkan masker basah / N95 sebagai antisipasi hujan abu",
   "Amankan dokumen penting & hewan ternak",
-  "Kosongkan rumah & matikan aliran listrik",
-  "Evakuasi mandiri via jalur selatan (Dusun Krajan)",
+  "Pastikan aliran listrik & gas aman sebelum meninggalkan rumah",
+  "Siaga evakuasi mandiri via jalur aman desa (Dusun Krajan)",
 ];
 
 const INITIAL_CHECKED = [true, true, false, false];
@@ -34,7 +35,13 @@ const CONTACTS = [
 ];
 
 export default function ProtocolCard() {
+  const { raungStatus, hazardsLoading } = useApp();
   const [checked, setChecked] = useState(INITIAL_CHECKED);
+  const subtitle = raungStatus?.levelLabel
+    ? `Checklist kesiapsiagaan sesuai status ${raungStatus.name || "Gunung Api"}: ${raungStatus.levelLabel} (MAGMA PVMBG)`
+    : hazardsLoading
+      ? "Checklist kesiapsiagaan (memuat status resmi MAGMA PVMBG...)"
+      : "Checklist kesiapsiagaan dasar (ikuti arahan resmi PVMBG & BPBD setempat)";
 
   const toggle = (index) =>
     setChecked((list) => list.map((value, i) => (i === index ? !value : value)));
@@ -48,9 +55,7 @@ export default function ProtocolCard() {
         <h2 id="protokolTitle" className="text-[15px] font-bold text-[#17212f]">
           Protokol Tindakan Darurat
         </h2>
-        <p className="text-[12px] text-slate-600">
-          Checklist kontekstual berdasarkan Level III (Siaga) &amp; VONA Orange
-        </p>
+        <p className="text-[12px] text-slate-600">{subtitle}</p>
       </div>
 
       <ul className="space-y-1">
