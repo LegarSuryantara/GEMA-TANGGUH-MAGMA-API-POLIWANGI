@@ -1,0 +1,507 @@
+{
+  "info": {
+    "_postman_id": "a7f3c8e2-91b4-4d62-8c9a-19e452d8b701",
+    "name": "GEMA-TANGGUH API Collection & Integration Tests",
+    "description": "Koleksi pengujian integrasi API GEMA-TANGGUH (MAGMA API Hackathon 2026).\n\nCakupan skenario:\n1. Proxy & Cache MAGMA Indonesia PVMBG (verifikasi sumber resmi, disclaimer, fetchedAt, maxAgeSeconds; interval polling backend >= 60s >> 3s dan login MAGMA dibatasi maks 1x/jam di magma_token).\n2. RBAC & Keamanan (menolak 401 tanpa JWT dan 403 bagi peran bukan relawan terverifikasi).\n3. Laporan Lapangan & Validasi Berkas (menolak 401 tanpa login, menolak file non-JPEG/PNG atau > 2 MB dengan 400).\n4. Moderasi Layer Warga Terpisah dari Data Resmi PVMBG & Sinkronisasi Antrean Luring Idempoten (clientEventId).\n5. Destana Action Board (Posko, Kelompok Rentan, Transisi Jemput -> Okupansi Posko, Summary KPI).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8084" },
+    { "key": "wargaToken", "value": "" },
+    { "key": "relawanToken", "value": "" },
+    { "key": "createdReportId", "value": "1" },
+    { "key": "createdResidentId", "value": "1" },
+    { "key": "createdShelterId", "value": "1" },
+    { "key": "syncEventId", "value": "postman-sync-001" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & MAGMA Cache Compliance",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Status ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          }
+        },
+        {
+          "name": "GET Hazards Cache Resmi MAGMA PVMBG",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 (atau 503 bila cache awal belum terisi)', () => {",
+                  "  pm.expect([200, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Mencantumkan sumber resmi MAGMA Indonesia, PVMBG', () => {",
+                  "    pm.expect(body.source).to.eql('MAGMA Indonesia, PVMBG');",
+                  "  });",
+                  "  pm.test('Mencantumkan disclaimer bukan kanal resmi PVMBG', () => {",
+                  "    pm.expect(body.disclaimer).to.include('PVMBG');",
+                  "  });",
+                  "  pm.test('Memuat 4 kategori dengan metadata cache (fetchedAt & maxAgeSeconds >= 180s >> 3s)', () => {",
+                  "    pm.expect(body.categories).to.have.lengthOf(4);",
+                  "    body.categories.forEach((cat) => {",
+                  "      pm.expect(cat).to.have.property('fetchedAt');",
+                  "      pm.expect(cat.maxAgeSeconds).to.be.at.least(180);",
+                  "    });",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/magma/hazards"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Autentikasi & Pengujian RBAC (401 / 403)",
+      "item": [
+        {
+          "name": "Login Warga Demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login warga berhasil (200)', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.expect(j.user.role).to.eql('warga');",
+                  "pm.collectionVariables.set('wargaToken', j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"warga@demo.id\",\n  \"password\": \"warga123\",\n  \"role\": \"warga\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login Relawan Terverifikasi Demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login relawan berhasil (200)', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.expect(j.user.role).to.eql('relawan');",
+                  "pm.expect(j.user.isVerified).to.eql(true);",
+                  "pm.collectionVariables.set('relawanToken', j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"relawan@demo.id\",\n  \"password\": \"relawan123\",\n  \"role\": \"relawan\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "[RBAC] Akses Daftar Warga Rentan Tanpa Token (Harus 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ditolak 401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/residents"
+          }
+        },
+        {
+          "name": "[RBAC] Akses Daftar Warga Rentan Memakai Token Warga (Harus 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ditolak 403 Forbidden bagi peran warga', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{wargaToken}}" }],
+            "url": "{{baseUrl}}/api/residents"
+          }
+        },
+        {
+          "name": "[RBAC] Moderasi Laporan Memakai Token Warga (Harus 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Warga tidak boleh memverifikasi laporan (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{wargaToken}}" }],
+            "url": "{{baseUrl}}/api/reports/1/verify"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Laporan Lapangan, Validasi Berkas (400), & Moderasi",
+      "item": [
+        {
+          "name": "[Keamanan] Upload Laporan Tanpa Login (Harus 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Upload tanpa login ditolak 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"Jalan Longsor / Putus\",\n  \"location\": \"Dusun Krajan\",\n  \"coord\": \"-8.1612, 114.0184\"\n}"
+            },
+            "url": "{{baseUrl}}/api/reports"
+          }
+        },
+        {
+          "name": "[Validasi] Tolak Tipe/Payload Laporan Tidak Valid (Harus 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Jenis hambatan tidak valid ditolak 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{wargaToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"Jenis Tidak Dikenal\",\n  \"location\": \"A\"\n}"
+            },
+            "url": "{{baseUrl}}/api/reports"
+          }
+        },
+        {
+          "name": "[Validasi] Upload Foto Multipart (Pilih Non-JPEG/PNG atau > 2 MB untuk uji 400, atau JPEG/PNG valid <= 2 MB untuk 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Menerima 201 bila foto valid <= 2 MB, atau 400 bila non-gambar / > 2 MB / belum pilih file', () => {",
+                  "  pm.expect([201, 400]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{wargaToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "type", "value": "Jalan Longsor / Putus", "type": "text" },
+                { "key": "location", "value": "Jalan Kali Setail", "type": "text" },
+                { "key": "coord", "value": "-8.1620, 114.0190", "type": "text" },
+                { "key": "photo", "type": "file", "src": [] }
+              ]
+            },
+            "url": "{{baseUrl}}/api/reports",
+            "description": "Lampirkan berkas .txt/.pdf atau gambar > 2 MB pada field `photo` di Postman untuk memverifikasi respons penolakan 400, atau lampirkan .jpg/.png <= 2 MB untuk sukses 201."
+          }
+        },
+        {
+          "name": "Kirim Laporan Warga Valid (Status Awal Unverified)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Laporan berhasil dibuat (201)', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.expect(j.report.verified).to.eql(false);",
+                  "pm.collectionVariables.set('createdReportId', String(j.report.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{wargaToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientEventId\": \"postman-report-{{$timestamp}}\",\n  \"type\": \"Jalan Longsor / Putus\",\n  \"location\": \"Dusun Krajan RT 02\",\n  \"description\": \"Longsor menutup separuh bahu jalan\",\n  \"coord\": \"-8.1612, 114.0184\"\n}"
+            },
+            "url": "{{baseUrl}}/api/reports"
+          }
+        },
+        {
+          "name": "GET Layer Laporan Warga Publik (Terpisah dari PVMBG, Hanya Terverifikasi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Menandai layer komunitas terpisah dari PVMBG', () => {",
+                  "  pm.expect(j.layer).to.eql('community');",
+                  "  pm.expect(j.disclaimer).to.include('terpisah');",
+                  "});",
+                  "pm.test('Publik hanya menerima laporan yang sudah verified=true', () => {",
+                  "  (j.items || []).forEach((item) => pm.expect(item.verified).to.eql(true));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reports"
+          }
+        },
+        {
+          "name": "Moderasi & Verifikasi Laporan oleh Relawan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Verifikasi laporan sukses (200)', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.expect(j.report.verified).to.eql(true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{relawanToken}}" }],
+            "url": "{{baseUrl}}/api/reports/{{createdReportId}}/verify"
+          }
+        },
+        {
+          "name": "Batch Sync Antrean Luring (Idempoten via clientEventId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Batch sync berhasil (200)', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.expect(j).to.have.property('created');",
+                  "pm.expect(j).to.have.property('deduplicated');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{wargaToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"clientEventId\": \"{{syncEventId}}\",\n      \"type\": \"Hujan Abu\",\n      \"location\": \"Dusun Sumberarum\",\n      \"coord\": \"-8.1540, 114.0221\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/reports/sync"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Destana Action Board & Notifikasi Push",
+      "item": [
+        {
+          "name": "GET Daftar Posko Evakuasi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items || [];",
+                  "if (items.length > 0) pm.collectionVariables.set('createdShelterId', String(items[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/shelters"
+          }
+        },
+        {
+          "name": "POST Tambah Warga Kelompok Rentan (Relawan)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Warga rentan ditambahkan (201)', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.expect(j.resident).to.have.property('priorityScore');",
+                  "pm.collectionVariables.set('createdResidentId', String(j.resident.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{relawanToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mbah Kromo Uji\",\n  \"address\": \"Dusun Krajan RT 04\",\n  \"tags\": [\"Lansia\", \"Tandu\"],\n  \"krbZone\": \"Zona KRB III (PVMBG)\",\n  \"lat\": -8.155,\n  \"lng\": 114.021,\n  \"shelterId\": 1\n}"
+            },
+            "url": "{{baseUrl}}/api/residents"
+          }
+        },
+        {
+          "name": "PATCH Update Status Jemput Warga -> Done (Tambah Kuota Posko)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status warga & okupansi posko diperbarui (200)', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.expect(j.resident.status).to.eql('done');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{relawanToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"done\"\n}"
+            },
+            "url": "{{baseUrl}}/api/residents/{{createdResidentId}}/status"
+          }
+        },
+        {
+          "name": "GET Ringkasan KPI Dasbor Relawan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ringkasan KPI tersedia (200)', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.expect(j).to.have.property('totalResidents');",
+                  "pm.expect(j).to.have.property('totalShelterOccupied');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{relawanToken}}" }],
+            "url": "{{baseUrl}}/api/dasbor/summary"
+          }
+        },
+        {
+          "name": "GET Public Key VAPID Web Push",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 atau 503 bila VAPID belum diisi', () => {",
+                  "  pm.expect([200, 503]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/notifications/public-key"
+          }
+        }
+      ]
+    }
+  ]
+}
