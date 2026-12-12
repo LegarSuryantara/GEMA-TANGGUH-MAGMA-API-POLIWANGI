@@ -98,12 +98,12 @@ export default function StatusCard({
         </div>
       )}
 
-      <div className="flex items-start justify-between gap-2">
-        <div className="space-y-0.5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-0.5 min-w-0">
           <p className="text-[11px] font-semibold tracking-wider uppercase text-slate-500">
             STATUS RESMI PVMBG
           </p>
-          <h1 className="text-[19px] sm:text-[20px] font-bold text-[#17212f] leading-tight">
+          <h1 className="text-lg sm:text-[20px] font-bold text-[#17212f] leading-tight">
             {hazard.title}
           </h1>
         </div>
@@ -125,7 +125,7 @@ export default function StatusCard({
           <span>{boxTitle}</span>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 pt-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-0.5">
           <div className="space-y-1">
             <div className="text-[11px] text-slate-600">Status / Indikator</div>
             <span
@@ -140,7 +140,7 @@ export default function StatusCard({
               {hazard.m2Val}
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1 col-span-2 sm:col-span-1">
             <div className="text-[11px] text-slate-600">{hazard.m3Label}</div>
             <div className="text-[12.5px] font-bold text-[#17212f] flex items-center gap-1 leading-snug">
               {!isLiveModel && <WindIcon size={14} className="text-slate-600 shrink-0" />}

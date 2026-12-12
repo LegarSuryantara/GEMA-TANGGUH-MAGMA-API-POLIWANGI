@@ -79,7 +79,7 @@ export default function EvacueeCard({ resident, onAdvance }) {
       <button
         type="button"
         onClick={onAdvance}
-        className={`px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0 ${action.className}`}
+        className={`w-full sm:w-auto px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0 ${action.className}`}
       >
         {action.label}
       </button>

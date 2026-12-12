@@ -37,7 +37,7 @@ export default function LiveInstrumentCard() {
       <div className="flex items-center justify-between gap-2">
         <h2
           id="liveTitle"
-          className="text-[15px] font-bold text-[#17212f]"
+          className="text-sm sm:text-[15px] font-bold text-[#17212f]"
         >
           Pantauan Instrumen Langsung PVMBG
         </h2>
@@ -51,13 +51,13 @@ export default function LiveInstrumentCard() {
         <img
           src="/img/cctv-kawah.svg"
           alt="Tangkapan CCTV kawah puncak Gunung Raung dengan kepulan asap"
-          className="w-full h-40 object-cover"
+          className="w-full h-36 sm:h-40 object-cover"
         />
-        <figcaption className="absolute top-2 left-2 px-2 py-1 rounded-md bg-slate-900/70 text-white text-[11px] font-medium">
+        <figcaption className="absolute top-2 left-2 max-w-[55%] px-2 py-1 rounded-md bg-slate-900/70 text-white text-[10px] sm:text-[11px] font-medium leading-tight">
           CCTV Kawah Puncak - Live Feed
         </figcaption>
-        <span className="absolute top-2 right-2 px-2 py-1 rounded-md bg-slate-900/70 text-white text-[11px] font-medium">
-          Online • 10 Des 2026 11:32 WIB
+        <span className="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-900/70 text-white text-[10px] sm:text-[11px] font-medium">
+          Online • <span className="hidden sm:inline">10 Des 2026 </span>11:32 WIB
         </span>
       </figure>
 

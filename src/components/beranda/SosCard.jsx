@@ -66,7 +66,7 @@ export default function SosCard() {
           <button
             type="button"
             onClick={sendSos}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] text-white text-sm font-bold shadow-sm transition-colors cursor-pointer"
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] text-white text-sm font-bold shadow-sm transition-colors cursor-pointer"
           >
             <BroadcastIcon size={16} />
             <span>Kirim SOS / Minta Jemput</span>
@@ -76,7 +76,7 @@ export default function SosCard() {
           <button
             type="button"
             onClick={cancelSos}
-            className="px-4 py-2.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
           >
             Batalkan SOS
           </button>

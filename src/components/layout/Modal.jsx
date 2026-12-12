@@ -18,13 +18,13 @@ export default function Modal({ title, width = "max-w-[490px]", onClose, childre
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[1.5px]"
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-[1.5px]"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <div
-        className={`modal-panel w-full ${width} bg-white rounded-2xl shadow-2xl border border-slate-200/70 p-5 sm:p-6 space-y-4`}
+        className={`modal-panel w-full ${width} max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain bg-white rounded-2xl shadow-2xl border border-slate-200/70 p-4 sm:p-6 space-y-4`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
