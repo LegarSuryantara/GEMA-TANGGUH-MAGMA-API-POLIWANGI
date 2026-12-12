@@ -284,3 +284,24 @@ test("long zone names from MAGMA are cut to the column size", async () => {
   assert.equal(row.regency.length, 120);
   assert.equal(row.volcano_krb.length, 120);
 });
+
+test("my-location zone lookup caches rounded coordinates to reduce MAGMA public calls", async () => {
+  const client = await startApp();
+  const { token: t1 } = await login("warga1@uji.id");
+  const { token: t2 } = await login("warga2@uji.id");
+
+  const r1 = await request("POST", "/subscribe", t1, subscription({ endpoint: "https://fcm.googleapis.com/fcm/send/ep-1" }));
+  const r2 = await request(
+    "POST",
+    "/subscribe",
+    t2,
+    subscription({
+      endpoint: "https://fcm.googleapis.com/fcm/send/ep-2",
+      location: { lat: -7.5439, lng: 110.4491 },
+    }),
+  );
+
+  assert.equal(r1.status, 201);
+  assert.equal(r2.status, 201);
+  assert.equal(client.calls.length, 1);
+});

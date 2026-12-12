@@ -108,7 +108,7 @@ test("gunung keeps the official level label and levelSince", async () => {
       occurredAt: "2026-12-05T05:39:00Z",
       levelLabel: "Level III (Siaga)",
       fetchedAt: undefined,
-      maxAgeSeconds: 180,
+      maxAgeSeconds: 900,
     },
   );
 });
@@ -153,13 +153,13 @@ test("tsunami lists only earthquakes with tsunami potential", async () => {
     [quakes[1].id],
   );
   assert.equal(tsunami.fetchedAt, category(body, "gempa").fetchedAt);
-  assert.equal(tsunami.maxAgeSeconds, 2700);
+  assert.equal(tsunami.maxAgeSeconds, 5400);
 });
 
 test("a category older than 3 intervals is stale", async () => {
   await pollAll();
   const quakes = (await readCache(db, "earthquake")).payload;
-  await saveCache(db, "earthquake", quakes, new Date(Date.now() - 46 * MINUTE));
+  await saveCache(db, "earthquake", quakes, new Date(Date.now() - 91 * MINUTE));
 
   const { body } = await getHazards();
 
@@ -169,10 +169,10 @@ test("a category older than 3 intervals is stale", async () => {
   assert.deepEqual(
     body.categories.map((c) => [c.id, c.maxAgeSeconds]),
     [
-      ["gunung", 900],
-      ["gempa", 2700],
-      ["tsunami", 2700],
-      ["longsor", 5400],
+      ["gunung", 2700],
+      ["gempa", 5400],
+      ["tsunami", 5400],
+      ["longsor", 10800],
     ],
   );
 });

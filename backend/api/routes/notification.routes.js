@@ -9,6 +9,7 @@ const SUBSCRIBE_LIMIT = 10;
 // deps: { config, db, magmaClient }
 function createNotificationRouter(deps) {
   const router = express.Router();
+  const zoneCache = new Map();
   // Per pengguna (setelah login): melindungi MAGMA my-location dari permintaan berulang.
   const subscribeLimit = rateLimit({
     windowMs: SUBSCRIBE_WINDOW_MS,
@@ -20,7 +21,7 @@ function createNotificationRouter(deps) {
   });
 
   router.get("/public-key", publicKey(deps));
-  router.post("/subscribe", verifyToken(deps), subscribeLimit, subscribe(deps));
+  router.post("/subscribe", verifyToken(deps), subscribeLimit, subscribe({ ...deps, zoneCache }));
   router.delete("/subscribe", verifyToken(deps), unsubscribe(deps));
   return router;
 }

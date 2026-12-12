@@ -198,3 +198,48 @@ test("getPublic refuses a path outside /api/public", async () => {
   await assert.rejects(client.getPublic("/api/v2/volcano/list", {}), { status: 404 });
   assert.equal(fake.apiCalls.length, 0);
 });
+
+test("live client enforces maxPerMinute locally without calling MAGMA", async () => {
+  let currentNow = Date.UTC(2026, 11, 12, 10, 0, 0);
+  fake.setApiResponse(LIST, 200, [{ ga_code: "AGU" }]);
+  const config = liveConfig({ MAGMA_MAX_PER_MINUTE: "2" });
+  const client = createMagmaClient({ config, tokens: stubTokens(["t"]), now: () => currentNow });
+
+  await client.get(LIST);
+  await client.get(LIST);
+  assert.equal(fake.apiCalls.length, 2);
+
+  await assert.rejects(client.get(LIST), (err) => {
+    assert.equal(err.status, 429);
+    assert.equal(err.retryAfterSeconds, 60);
+    return true;
+  });
+  assert.equal(fake.apiCalls.length, 2);
+
+  currentNow += 61 * 1000;
+  await client.get(LIST);
+  assert.equal(fake.apiCalls.length, 3);
+});
+
+test("live client enforces dailyHardLimit locally and resets on next UTC day", async () => {
+  let currentNow = Date.UTC(2026, 11, 12, 23, 50, 0);
+  fake.setApiResponse(LIST, 200, [{ ga_code: "AGU" }]);
+  const config = liveConfig({ MAGMA_DAILY_HARD_LIMIT: "2" });
+  const client = createMagmaClient({ config, tokens: stubTokens(["t"]), now: () => currentNow });
+
+  await client.get(LIST);
+  await client.get(LIST);
+  assert.equal(client.getQuotaStats().dailyCalls, 2);
+
+  await assert.rejects(client.get(LIST), (err) => {
+    assert.equal(err.status, 429);
+    assert.equal(err.retryAfterSeconds, 600);
+    return true;
+  });
+  assert.equal(fake.apiCalls.length, 2);
+
+  currentNow = Date.UTC(2026, 11, 13, 0, 1, 0);
+  await client.get(LIST);
+  assert.equal(client.getQuotaStats().dailyCalls, 1);
+  assert.equal(fake.apiCalls.length, 3);
+});

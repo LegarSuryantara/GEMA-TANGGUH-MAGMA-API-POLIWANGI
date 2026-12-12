@@ -5,6 +5,8 @@ const { HttpError } = require("../helpers/http.error.helper");
 const { upsertSubscription, deleteSubscription } = require("../database/push.database");
 
 const MY_LOCATION = "/api/public/geohazard/my-location";
+const MY_LOCATION_CACHE_TTL_MS = 30 * 60 * 1000;
+const MY_LOCATION_CACHE_MAX = 500;
 const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/;
 // Panjang kolom province/regency/volcano_krb: teks MAGMA yang lebih panjang dipotong, bukan 500.
 const ZONE_TEXT_MAX = 120;
@@ -60,8 +62,15 @@ function requirePush(config) {
   if (!config.push.enabled) throw new HttpError(503, "Notifikasi belum dikonfigurasi.");
 }
 
-// Zona resmi dari jawaban my-location. Bentuk tak dikenal → dianggap MAGMA bermasalah.
-async function officialZones(magmaClient, { lat, lng }) {
+// Zona resmi dari jawaban my-location, dicache 30 menit per koordinat 2 desimal (±1 km)
+// agar banyak warga di desa yang sama tidak memanggil API MAGMA berulang kali.
+async function officialZones(magmaClient, { lat, lng }, zoneCache = null) {
+  const cacheKey = `${Number(lat).toFixed(2)},${Number(lng).toFixed(2)}`;
+  const cached = zoneCache?.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.zones;
+  }
+
   let body;
   try {
     body = await magmaClient.getPublic(MY_LOCATION, { lat, lng });
@@ -73,20 +82,27 @@ async function officialZones(magmaClient, { lat, lng }) {
     throw new HttpError(503, "Lokasi belum bisa dicek ke MAGMA. Coba lagi nanti.");
   }
   const volcano = data.volcano?.namobj ? { name: zoneText(data.volcano.namobj), level: data.volcano.indga ?? null } : null;
-  return {
+  const zones = {
     province: zoneText(data.provinsi),
     regency: zoneText(data.kab_kota),
     volcano,
     tsunami: Boolean(data.tsunami),
   };
+  if (zoneCache) {
+    if (zoneCache.size >= MY_LOCATION_CACHE_MAX) {
+      zoneCache.delete(zoneCache.keys().next().value);
+    }
+    zoneCache.set(cacheKey, { zones, expiresAt: Date.now() + MY_LOCATION_CACHE_TTL_MS });
+  }
+  return zones;
 }
 
 const subscribe =
-  ({ config, db, magmaClient }) =>
+  ({ config, db, magmaClient, zoneCache = null }) =>
   async (req, res) => {
     requirePush(config);
     const { endpoint, keys, location } = validate(subscribeSchema, req.body);
-    const zones = await officialZones(magmaClient, location);
+    const zones = await officialZones(magmaClient, location, zoneCache);
 
     await upsertSubscription(db, {
       user_id: req.user.id,

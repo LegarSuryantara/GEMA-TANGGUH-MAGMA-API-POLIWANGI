@@ -16,8 +16,9 @@ const RECOMMENDATION_MIN_LEVEL = 2;
 // Data dianggap lama setelah 3 × interval pemantau sumbernya.
 const STALE_AFTER_INTERVALS = 3;
 
-function freshness(entry, sourceName, now) {
-  const maxAgeSeconds = (STALE_AFTER_INTERVALS * SOURCES[sourceName].intervalMs) / 1000;
+function freshness(entry, sourceName, now, intervalScale = 1) {
+  const scale = Math.max(1, Number(intervalScale) || 1);
+  const maxAgeSeconds = Math.round((STALE_AFTER_INTERVALS * SOURCES[sourceName].intervalMs * scale) / 1000);
   const fetchedAt = entry ? entry.fetchedAt : null;
   return {
     fetchedAt: fetchedAt ? fetchedAt.toISOString() : null,
@@ -35,16 +36,16 @@ function volcanoReport(volcano, reports) {
     : rest;
 }
 
-function volcanoCategory(cache, now) {
+function volcanoCategory(cache, now, intervalScale = 1) {
   const list = cache["volcano-list"];
   const reports = cache["volcano-var"];
   const eruption = cache.eruption;
-  const reportsFreshness = freshness(reports, "volcano-var", now);
-  const eruptionFreshness = freshness(eruption, "eruption", now);
+  const reportsFreshness = freshness(reports, "volcano-var", now, intervalScale);
+  const eruptionFreshness = freshness(eruption, "eruption", now, intervalScale);
   return {
     id: "gunung",
     label: "Gunung Api",
-    ...freshness(list, "volcano-list", now),
+    ...freshness(list, "volcano-list", now, intervalScale),
     reportsFetchedAt: reportsFreshness.fetchedAt,
     reportsMaxAgeSeconds: reportsFreshness.maxAgeSeconds,
     latestEruption: eruption?.payload
@@ -54,24 +55,24 @@ function volcanoCategory(cache, now) {
   };
 }
 
-async function buildHazards(db, now = Date.now) {
+async function buildHazards(db, now = Date.now, { intervalScale = 1 } = {}) {
   const cache = await readAllCache(db);
   if (Object.keys(cache).length === 0) return null;
 
   const at = now();
   const quakes = cache.earthquake;
-  const quakeFreshness = freshness(quakes, "earthquake", at);
+  const quakeFreshness = freshness(quakes, "earthquake", at, intervalScale);
   const quakeItems = quakes?.payload ?? [];
   const ground = cache["ground-movement"];
 
   return {
     ...SOURCE_INFO,
     categories: [
-      volcanoCategory(cache, at),
+      volcanoCategory(cache, at, intervalScale),
       { id: "gempa", label: "Gempa Bumi", ...quakeFreshness, items: quakeItems },
       // Kategori tsunami = kajian gempa berpotensi tsunami. Kosong ≠ "aman".
       { id: "tsunami", label: "Tsunami", ...quakeFreshness, items: quakeItems.filter((q) => q.tsunamiPotential) },
-      { id: "longsor", label: "Gerakan Tanah", ...freshness(ground, "ground-movement", at), items: ground?.payload ?? [] },
+      { id: "longsor", label: "Gerakan Tanah", ...freshness(ground, "ground-movement", at, intervalScale), items: ground?.payload ?? [] },
     ],
   };
 }

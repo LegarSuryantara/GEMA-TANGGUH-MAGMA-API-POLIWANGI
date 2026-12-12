@@ -160,3 +160,27 @@ test("notify radii default to 100, 300, 25 and accept overrides", () => {
   assert.deepEqual(config.push.radiusKm, { earthquake: 150, tsunami: 500, groundMovement: 10 });
   assert.throws(() => loadConfig(validEnv({ NOTIFY_EARTHQUAKE_RADIUS_KM: "0" })), /NOTIFY_EARTHQUAKE_RADIUS_KM/);
 });
+
+test("MAGMA rate-limit and poller settings parse defaults and overrides", () => {
+  const defaults = loadConfig(validEnv());
+  assert.equal(defaults.magma.pollerEnabled, true);
+  assert.equal(defaults.magma.pollIntervalScale, 1);
+  assert.equal(defaults.magma.maxPerMinute, 50);
+  assert.equal(defaults.magma.dailySoftLimit, 4000);
+  assert.equal(defaults.magma.dailyHardLimit, 4800);
+
+  const custom = loadConfig(
+    validEnv({
+      MAGMA_POLLER_ENABLE: "0",
+      MAGMA_POLL_INTERVAL_SCALE: "3",
+      MAGMA_MAX_PER_MINUTE: "20",
+      MAGMA_DAILY_SOFT_LIMIT: "1500",
+      MAGMA_DAILY_HARD_LIMIT: "1200",
+    }),
+  );
+  assert.equal(custom.magma.pollerEnabled, false);
+  assert.equal(custom.magma.pollIntervalScale, 3);
+  assert.equal(custom.magma.maxPerMinute, 20);
+  assert.equal(custom.magma.dailySoftLimit, 1200);
+  assert.equal(custom.magma.dailyHardLimit, 1200);
+});

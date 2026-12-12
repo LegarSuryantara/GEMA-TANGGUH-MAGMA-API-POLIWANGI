@@ -67,15 +67,15 @@ function poller({ client = stubClient(), timers = fakeTimers(), log = () => {} }
 
 const countEvents = async () => Number((await db("magma_events").count({ n: "*" }))[0].n);
 
-test("SOURCES follow the agreed intervals", () => {
+test("SOURCES follow the quota-safe intervals", () => {
   assert.deepEqual(
     Object.fromEntries(Object.entries(SOURCES).map(([name, s]) => [name, [s.path, s.intervalMs / MINUTE]])),
     {
-      eruption: ["/api/v2/volcano/ven/latest", 1],
-      "volcano-list": ["/api/v2/volcano/list", 5],
+      eruption: ["/api/v2/volcano/ven/latest", 5],
+      "volcano-list": ["/api/v2/volcano/list", 15],
       "volcano-var": ["/api/v2/volcano/var", 60],
-      earthquake: ["/api/v2/earthquake-tsunami", 15],
-      "ground-movement": ["/api/v2/ground-movement", 30],
+      earthquake: ["/api/v2/earthquake-tsunami", 30],
+      "ground-movement": ["/api/v2/ground-movement", 60],
     },
   );
 });
@@ -283,7 +283,7 @@ test("start schedules fresh sources at fetchedAt + interval", async () => {
   const byName = Object.fromEntries(Object.keys(SOURCES).map((name, i) => [name, timers.scheduled[i].ms]));
   assert.deepEqual(byName, {
     eruption: 0,
-    "volcano-list": 3 * MINUTE,
+    "volcano-list": 13 * MINUTE,
     "volcano-var": 0,
     earthquake: 0,
     "ground-movement": 0,
@@ -316,7 +316,7 @@ test("a corrupt cache row does not stop start", async () => {
 
   await p.start();
 
-  assert.equal(timers.scheduled[1].ms, 4 * MINUTE);
+  assert.equal(timers.scheduled[1].ms, 14 * MINUTE);
   p.stop();
 });
 
@@ -402,4 +402,78 @@ test("an onEvents error does not fail the run", async () => {
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(lines.length, 1);
   assert.match(lines[0], /pengirim gagal/);
+});
+
+test("intervalScale and staggerMs adjust startup and next schedules", async () => {
+  const timers = fakeTimers();
+  const client = stubClient();
+  const p = createMagmaPoller({
+    db,
+    client,
+    now,
+    timers,
+    log: () => {},
+    intervalScale: 2,
+    staggerMs: 4000,
+  });
+
+  await p.start();
+  assert.deepEqual(
+    timers.scheduled.map((s) => s.ms),
+    [0, 4000, 8000, 12000, 16000],
+  );
+
+  await timers.scheduled[0].fn(); // eruption
+  assert.equal(timers.scheduled.at(-1).ms, SOURCES.eruption.intervalMs * 2);
+  p.stop();
+});
+
+test("a 429 triggers global exponential backoff across all sources and resets on recovery", async () => {
+  const client = stubClient();
+  const timers = fakeTimers();
+  const p = createMagmaPoller({ db, client, now, timers, log: () => {} });
+  client.override("/api/v2/volcano/ven/latest", () => {
+    throw new MagmaError(429, "Kuota MAGMA habis sementara.", 60);
+  });
+
+  const first = await p.runSource("eruption");
+  assert.deepEqual(first, { ok: false, retryAfterMs: 5 * MINUTE });
+  client.calls.length = 0;
+
+  // Sumber lain tetap tertahan selama masa global cooldown tanpa menyentuh MAGMA.
+  const blocked = await p.runSource("volcano-list");
+  assert.deepEqual(blocked, { ok: false, retryAfterMs: 5 * MINUTE });
+  assert.equal(client.calls.length, 0);
+
+  // Setelah cooldown lewat, 429 kedua menggandakan backoff jadi 10 menit.
+  t += 5 * MINUTE;
+  const second = await p.runSource("eruption");
+  assert.deepEqual(second, { ok: false, retryAfterMs: 10 * MINUTE });
+
+  // Pemulihan sukses mereset backoff.
+  client.override("/api/v2/volcano/ven/latest", () => require("../api/fixtures/magma/v2_volcano_ven_latest.json"));
+  t += 10 * MINUTE;
+  assert.deepEqual(await p.runSource("eruption"), { ok: true });
+  assert.deepEqual(await p.runSource("volcano-list"), { ok: true });
+});
+
+test("dailySoftLimit doubles polling delay automatically", async () => {
+  const timers = fakeTimers();
+  const client = {
+    ...stubClient(),
+    getQuotaStats: () => ({ dailyCalls: 4100 }),
+  };
+  const p = createMagmaPoller({
+    db,
+    client,
+    now,
+    timers,
+    log: () => {},
+    dailySoftLimit: 4000,
+  });
+
+  await p.start();
+  await timers.scheduled[0].fn(); // eruption
+  assert.equal(timers.scheduled.at(-1).ms, SOURCES.eruption.intervalMs * 2);
+  p.stop();
 });

@@ -3,9 +3,10 @@ const { HttpError } = require("../helpers/http.error.helper");
 const { buildHazards } = require("../service/hazard.service");
 
 const hazards =
-  ({ db }) =>
+  ({ config, db }) =>
   async (req, res) => {
-    const body = await buildHazards(db);
+    const intervalScale = config?.magma?.pollIntervalScale ?? 1;
+    const body = await buildHazards(db, Date.now, { intervalScale });
     if (!body) throw new HttpError(503, "Data MAGMA belum tersedia. Coba lagi nanti.");
     res.json(body);
   };

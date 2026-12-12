@@ -44,8 +44,67 @@ async function readJson(res) {
   }
 }
 
-function createMagmaClient({ config, tokens, fetch = globalThis.fetch }) {
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const utcDayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+function secondsUntilNextUtcDay(ms) {
+  const nextMidnight = (Math.floor(ms / DAY_MS) + 1) * DAY_MS;
+  return Math.max(60, Math.ceil((nextMidnight - ms) / 1000));
+}
+
+function createMagmaClient({ config, tokens, fetch = globalThis.fetch, now = Date.now }) {
   const { mode, baseUrl } = config.magma;
+  const maxPerMinute = Number(config?.magma?.maxPerMinute) || 50;
+  const dailySoftLimit = Number(config?.magma?.dailySoftLimit) || 4000;
+  const dailyHardLimit = Number(config?.magma?.dailyHardLimit) || 4800;
+
+  let dailyDay = utcDayKey(now());
+  let dailyCalls = 0;
+  const minuteCalls = [];
+
+  function pruneQuota(currentNow) {
+    const day = utcDayKey(currentNow);
+    if (day !== dailyDay) {
+      dailyDay = day;
+      dailyCalls = 0;
+    }
+    const cutoff = currentNow - MINUTE_MS;
+    while (minuteCalls.length > 0 && minuteCalls[0] <= cutoff) {
+      minuteCalls.shift();
+    }
+  }
+
+  function consumeBudget() {
+    const currentNow = now();
+    pruneQuota(currentNow);
+    if (dailyCalls >= dailyHardLimit) {
+      throw new MagmaError(
+        429,
+        "Batas aman kuota harian MAGMA tercapai.",
+        secondsUntilNextUtcDay(currentNow),
+      );
+    }
+    if (minuteCalls.length >= maxPerMinute) {
+      const waitSeconds = Math.max(1, Math.ceil((minuteCalls[0] + MINUTE_MS - currentNow) / 1000));
+      throw new MagmaError(429, "Batas aman permintaan per menit MAGMA tercapai.", waitSeconds);
+    }
+    minuteCalls.push(currentNow);
+    dailyCalls += 1;
+  }
+
+  function getQuotaStats() {
+    const currentNow = now();
+    pruneQuota(currentNow);
+    return {
+      day: dailyDay,
+      dailyCalls,
+      minuteCalls: minuteCalls.length,
+      maxPerMinute,
+      dailySoftLimit,
+      dailyHardLimit,
+    };
+  }
 
   async function request(apiPath, token) {
     const headers = { Accept: "application/json" };
@@ -65,10 +124,12 @@ function createMagmaClient({ config, tokens, fetch = globalThis.fetch }) {
     if (mode === "fixture") return readFixture(apiPath);
 
     let token = await tokens.getToken();
+    consumeBudget();
     let res = await request(apiPath, token);
     if (res.status === 401 || res.status === 403) {
       await tokens.invalidate(token);
       token = await tokens.getToken();
+      consumeBudget();
       res = await request(apiPath, token);
       if (res.status === 401 || res.status === 403) {
         throw new MagmaError(502, `MAGMA menolak token (HTTP ${res.status}).`);
@@ -85,7 +146,7 @@ function createMagmaClient({ config, tokens, fetch = globalThis.fetch }) {
     return readJson(await request(search ? `${apiPath}?${search}` : apiPath, null));
   }
 
-  return { get, getPublic };
+  return { get, getPublic, getQuotaStats };
 }
 
 module.exports = { createMagmaClient };

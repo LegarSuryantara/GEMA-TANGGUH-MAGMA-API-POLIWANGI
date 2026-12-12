@@ -81,11 +81,22 @@ if (require.main === module) {
   const dispatcher = config.push.enabled
     ? createNotificationDispatcher({ config, db, sender: createPushSender({ config }) })
     : null;
-  const poller = createMagmaPoller({ db, client: magmaClient, onEvents: () => dispatcher?.safeDispatch() });
+  const poller = createMagmaPoller({
+    db,
+    client: magmaClient,
+    intervalScale: config.magma.pollIntervalScale,
+    dailySoftLimit: config.magma.dailySoftLimit,
+    staggerMs: 4000,
+    onEvents: () => dispatcher?.safeDispatch(),
+  });
 
   const server = createApp(config, db, { magmaClient }).listen(config.app.port, () => {
     console.log(`GEMA-TANGGUH backend berjalan di port ${config.app.port} (${config.env}, MAGMA ${config.magma.mode})`);
-    poller.start().catch((err) => console.error("[magma] pemantau gagal dimulai:", err.message));
+    if (config.magma.pollerEnabled) {
+      poller.start().catch((err) => console.error("[magma] pemantau gagal dimulai:", err.message));
+    } else {
+      console.log("[magma] pemantau latar belakang nonaktif (MAGMA_POLLER_ENABLE=0); memakai cache DB.");
+    }
     if (dispatcher) dispatcher.start();
     else console.log("Notifikasi Web Push nonaktif (VAPID_* belum diisi).");
   });

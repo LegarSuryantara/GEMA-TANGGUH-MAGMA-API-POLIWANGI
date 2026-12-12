@@ -25,6 +25,11 @@ const schema = Joi.object({
   MAGMA_SECRET_KEY: optionalWhenFixture,
   // Token MAGMA yang sudah didapat sebelumnya (opsional): dipakai tanpa login.
   MAGMA_TOKEN: Joi.string().allow("").default(""),
+  MAGMA_POLLER_ENABLE: Joi.boolean().truthy("1").falsy("0").default(true),
+  MAGMA_POLL_INTERVAL_SCALE: Joi.number().min(1).max(24).default(1),
+  MAGMA_MAX_PER_MINUTE: Joi.number().integer().min(1).max(60).default(50),
+  MAGMA_DAILY_SOFT_LIMIT: Joi.number().integer().min(1).max(5000).default(4000),
+  MAGMA_DAILY_HARD_LIMIT: Joi.number().integer().min(1).max(5000).default(4800),
   // Kunci AES-256-GCM (64 hex) untuk token MAGMA & data pribadi. Wajib di mode live.
   APP_DATA_KEY: Joi.when("MAGMA_MODE", {
     is: "live",
@@ -78,6 +83,11 @@ function loadConfig(env = process.env) {
       appId: value.MAGMA_APP_ID,
       secretKey: value.MAGMA_SECRET_KEY,
       token: value.MAGMA_TOKEN,
+      pollerEnabled: value.MAGMA_POLLER_ENABLE,
+      pollIntervalScale: value.MAGMA_POLL_INTERVAL_SCALE,
+      maxPerMinute: value.MAGMA_MAX_PER_MINUTE,
+      dailySoftLimit: Math.min(value.MAGMA_DAILY_SOFT_LIMIT, value.MAGMA_DAILY_HARD_LIMIT),
+      dailyHardLimit: value.MAGMA_DAILY_HARD_LIMIT,
     },
     push: {
       enabled: vapidFilled.length === VAPID_KEYS.length,
