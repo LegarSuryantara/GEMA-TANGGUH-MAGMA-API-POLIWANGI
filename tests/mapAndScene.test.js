@@ -43,17 +43,21 @@ test("mapIcons HTML builders escape untrusted text", () => {
   assert.match(volcanoIconHtml(2, true), new RegExp(VOLCANO_LEVEL_COLORS[2].fill));
   assert.match(volcanoIconHtml(3, false), new RegExp(VOLCANO_LEVEL_COLORS[3].fill));
   assert.match(volcanoIconHtml(4, true), new RegExp(VOLCANO_LEVEL_COLORS[4].fill));
-  assert.match(hazardEventIconHtml("gempa"), />M</);
+  assert.match(hazardEventIconHtml("gempa", true), /<svg/);
+  assert.match(hazardEventIconHtml("tsunami", false), /<svg/);
+  assert.match(hazardEventIconHtml("longsor", false), /<svg/);
   assert.match(reportPinHtml(), /!/);
   assert.match(windArrowHtml(), /<svg/);
   assert.match(windLabelHtml(), /Arah Angin/);
   assert.match(plumeLabelHtml(), /VONA/);
 });
 
-test("mapLayers removes static KRB circles and renders all MAGMA volcano markers", () => {
+test("mapLayers gates KRB circles, VONA plume, and shelters behind active eruption check and draws hazard event markers", () => {
   const src = fs.readFileSync(path.join(ROOT, "src/components/map/mapLayers.js"), "utf8");
-  assert.doesNotMatch(src, /L\.circle\(/);
+  assert.match(src, /isVolcanoErupting/);
+  assert.match(src, /if\s*\(erupting\)/);
   assert.match(src, /drawVolcanoMarkers/);
+  assert.match(src, /drawHazardEventMarkers/);
 });
 
 test("mapTiles includes mandatory OpenStreetMap ODbL attribution", () => {

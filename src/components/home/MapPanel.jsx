@@ -1,12 +1,12 @@
-
 import { forwardRef } from "react";
 import { useApp } from "../../context/AppContext.jsx";
 import { MAP_LAYER_BUTTONS } from "../../data/hazards.js";
-import { CheckIcon, PlusIcon } from "../common/Icons.jsx";
+import { CheckIcon, PlusIcon, WindIcon } from "../common/Icons.jsx";
+import { isVolcanoErupting } from "../map/mapLayers.js";
 import WargaMap from "../map/WargaMap.jsx";
 
 const MapPanel = forwardRef(function MapPanel(
-  { onOpenLapor, selectedVolcano = null, onSelectVolcano, className = "" },
+  { onOpenLapor, hazardKind = "gunung", selectedVolcano = null, onSelectVolcano, className = "" },
   mapRef
 ) {
   const {
@@ -15,7 +15,17 @@ const MapPanel = forwardRef(function MapPanel(
     shelters,
     reports,
     offlineQueueCount,
+    volcanoes,
+    raungStatus,
+    latestEruption,
   } = useApp();
+
+  const selectedCode =
+    selectedVolcano?.kind === "gunung" ? selectedVolcano.code : raungStatus?.code || "RAU";
+  const activeVolcano =
+    volcanoes.find((v) => v.code === selectedCode) || raungStatus || volcanoes[0] || null;
+  const isErupting =
+    hazardKind === "gunung" && isVolcanoErupting(activeVolcano, latestEruption);
 
   return (
     <div
@@ -45,6 +55,7 @@ const MapPanel = forwardRef(function MapPanel(
           layers={mapLayers}
           shelters={shelters}
           reports={reports}
+          hazardKind={hazardKind}
           selectedVolcano={selectedVolcano}
           onSelectVolcano={onSelectVolcano}
         />
@@ -73,9 +84,7 @@ const MapPanel = forwardRef(function MapPanel(
                 `}
               >
                 <CheckIcon
-                  className={`w-3.5 h-3.5 text-[#16a36c] ${
-                    on ? "" : "opacity-20"
-                  }`}
+                  className={`w-3.5 h-3.5 text-[#16a36c] ${on ? "" : "opacity-20"}`}
                   strokeWidth={2.5}
                 />
                 <span>{b.label}</span>
@@ -107,28 +116,68 @@ const MapPanel = forwardRef(function MapPanel(
 
         {/* Legenda */}
         <div className="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-sm rounded-xl border border-slate-200/90 shadow-sm px-3.5 py-2.5 text-[11.5px] text-slate-700 space-y-1.5">
-          <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 pb-0.5">
-            Status Gunung Api (MAGMA)
-          </div>
+          {hazardKind === "gunung" || hazardKind === "hoaks" ? (
+            <>
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 pb-0.5">
+                Status Gunung Api (MAGMA)
+              </div>
 
-          {[
-            { label: "Level IV: Awas", color: "#dc2626" },
-            { label: "Level III: Siaga", color: "#f97316" },
-            { label: "Level II: Waspada", color: "#eab308" },
-            { label: "Level I: Normal", color: "#16a34a" },
-          ].map(({ label, color }) => (
-            <div key={label} className="flex items-center gap-2">
-              <svg width="14" height="14" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
-                <path d="M8 2L14.5 13.5H1.5L8 2Z" fill={color} stroke="#ffffff" strokeWidth="1" />
-              </svg>
-              <span>{label}</span>
-            </div>
-          ))}
+              {[
+                { label: "Level IV: Awas", color: "#dc2626" },
+                { label: "Level III: Siaga", color: "#f97316" },
+                { label: "Level II: Waspada", color: "#eab308" },
+                { label: "Level I: Normal", color: "#16a34a" },
+              ].map(({ label, color }) => (
+                <div key={label} className="flex items-center gap-2">
+                  <svg width="14" height="14" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+                    <path d="M8 2L14.5 13.5H1.5L8 2Z" fill={color} stroke="#ffffff" strokeWidth="1" />
+                  </svg>
+                  <span>{label}</span>
+                </div>
+              ))}
 
-          <div className="flex items-center gap-2 pt-0.5">
-            <span className="w-3.5 h-1 rounded-full bg-[#169b65] shrink-0" />
-            <span>Jalur Aman Desa</span>
-          </div>
+              {isErupting && (
+                <div className="pt-1 mt-1 border-t border-slate-200/80 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3.5 h-3.5 rounded-[3px] bg-[#ef4444]/40 border border-[#dc2626] shrink-0" />
+                    <span>Zona KRB (Erupsi Aktif)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-3.5 h-3.5 rounded-full bg-slate-300/80 border border-slate-400/50 shrink-0" />
+                    <span>Sebaran Abu VONA</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <WindIcon className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                    <span>Arah Angin &amp; Titik Kumpul</span>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 pb-0.5">
+                Penanda Bencana MAGMA
+              </div>
+              {hazardKind === "gempa" && (
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full bg-[#d97706] shrink-0" />
+                  <span>Episenter Gempa Bumi</span>
+                </div>
+              )}
+              {hazardKind === "tsunami" && (
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full bg-[#0284c7] shrink-0" />
+                  <span>Kajian Potensi Tsunami</span>
+                </div>
+              )}
+              {hazardKind === "longsor" && (
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full bg-[#b45309] shrink-0" />
+                  <span>Lokasi Gerakan Tanah</span>
+                </div>
+              )}
+            </>
+          )}
 
           <a
             href="https://www.openstreetmap.org/copyright"

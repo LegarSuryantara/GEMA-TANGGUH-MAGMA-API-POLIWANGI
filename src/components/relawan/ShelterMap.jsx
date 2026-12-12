@@ -6,7 +6,7 @@ import { useApp } from "../../state/AppContext.jsx";
 import { renderRelawanLayers } from "../map/mapLayers.js";
 
 export default function ShelterMap({ shelters, framed = true }) {
-  const { offline, volcanoes, raungStatus } = useApp();
+  const { offline, volcanoes, raungStatus, latestEruption } = useApp();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const groupRef = useRef(null);
@@ -53,8 +53,8 @@ export default function ShelterMap({ shelters, framed = true }) {
     const group = groupRef.current;
     if (!group) return;
 
-    renderRelawanLayers(group, { shelters, volcanoes, raungStatus });
-  }, [shelters, volcanoes, raungStatus]);
+    renderRelawanLayers(group, { shelters, volcanoes, raungStatus, latestEruption });
+  }, [shelters, volcanoes, raungStatus, latestEruption]);
 
   // Tanpa frame: dipakai saat induk sudah menyediakan kartu & ukuran peta.
   if (!framed) {

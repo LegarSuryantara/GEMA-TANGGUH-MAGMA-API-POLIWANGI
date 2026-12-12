@@ -66,6 +66,7 @@ export default function BerandaWarga() {
           <MapPanel
             ref={mapRef}
             onOpenLapor={handleOpenLapor}
+            hazardKind={hazard}
             onSelectVolcano={setSelectedVolcanoCode}
             selectedVolcano={
               hazard !== "hoaks" &&

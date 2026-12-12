@@ -1,22 +1,26 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import L from "leaflet";
 import { useApp } from "../../context/AppContext.jsx";
-import { escapeHtml } from "../../lib/escapeHtml.js";
-import { hazardEventIconHtml } from "../../lib/mapIcons.js";
 import { RAUNG } from "../../lib/raungScene.js";
 import { useBasemap } from "../../lib/useBasemap.js";
 import { renderWargaLayers } from "./mapLayers.js";
 
 // Peta Beranda Warga. Basemap OSM (online) dipasang oleh `useBasemap`.
 const WargaMap = forwardRef(function WargaMap(
-  { layers, shelters, reports, selectedVolcano = null, onSelectVolcano },
+  {
+    layers,
+    shelters,
+    reports,
+    hazardKind = "gunung",
+    selectedVolcano = null,
+    onSelectVolcano,
+  },
   ref
 ) {
-  const { offline, volcanoes, raungStatus } = useApp();
+  const { offline, hazardsPayload, volcanoes, raungStatus, latestEruption } = useApp();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const groupRef = useRef(null);
-  const eventLayerRef = useRef(null);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -32,7 +36,6 @@ const WargaMap = forwardRef(function WargaMap(
 
     mapRef.current = map;
     groupRef.current = L.layerGroup().addTo(map);
-    eventLayerRef.current = L.layerGroup().addTo(map);
 
     const resize = () => map.invalidateSize();
     window.addEventListener("resize", resize);
@@ -53,68 +56,59 @@ const WargaMap = forwardRef(function WargaMap(
       map.remove();
       mapRef.current = null;
       groupRef.current = null;
-      eventLayerRef.current = null;
     };
   }, []);
 
   useBasemap(mapRef, offline);
+
+  const activeCategoryItems =
+    hazardsPayload?.categories?.find((c) => c.id === hazardKind)?.items || [];
 
   useEffect(() => {
     const group = groupRef.current;
     if (!group) return;
 
     renderWargaLayers(group, {
+      hazardKind,
       layers,
       shelters,
       reports,
       volcanoes,
+      hazardItems: activeCategoryItems,
       raungStatus,
       selectedVolcano,
+      latestEruption,
       onSelectVolcano,
     });
-  }, [layers, shelters, reports, volcanoes, raungStatus, selectedVolcano, onSelectVolcano]);
+  }, [
+    hazardKind,
+    layers,
+    shelters,
+    reports,
+    volcanoes,
+    activeCategoryItems,
+    raungStatus,
+    selectedVolcano,
+    latestEruption,
+    onSelectVolcano,
+  ]);
 
   useEffect(() => {
     const map = mapRef.current;
-    const eventLayer = eventLayerRef.current;
-    if (!map || !eventLayer) return;
-
-    eventLayer.clearLayers();
-    if (
-      !selectedVolcano ||
-      !Number.isFinite(selectedVolcano.latitude) ||
-      !Number.isFinite(selectedVolcano.longitude)
-    ) {
+    if (!map || !selectedVolcano) return;
+    if (!Number.isFinite(selectedVolcano.latitude) || !Number.isFinite(selectedVolcano.longitude)) {
       return;
     }
 
-    const { kind, latitude, longitude, name, levelLabel } = selectedVolcano;
-
-    // Untuk kategori gunung api, marker sudah digambar sebagai ikon gunung MAGMA di `drawVolcanoMarkers`.
-    if (kind && kind !== "gunung") {
-      L.marker([latitude, longitude], {
-        zIndexOffset: 700,
-        icon: L.divIcon({
-          html: hazardEventIconHtml(kind),
-          className: "",
-          iconSize: [28, 28],
-          iconAnchor: [14, 14],
-        }),
-      })
-        .bindPopup(
-          `<strong>${escapeHtml(name || "Lokasi Kejadian")}</strong><br/><span>${escapeHtml(levelLabel || "Sumber: MAGMA Indonesia, PVMBG")}</span>`
-        )
-        .addTo(eventLayer);
-    }
-
-    map.flyTo([latitude, longitude], kind === "gunung" ? 10 : 8, { duration: 0.8 });
+    const zoomTarget = selectedVolcano.kind === "gunung" ? 10 : 7;
+    map.flyTo([selectedVolcano.latitude, selectedVolcano.longitude], zoomTarget, {
+      duration: 0.8,
+    });
   }, [
     selectedVolcano?.kind,
     selectedVolcano?.code,
     selectedVolcano?.latitude,
     selectedVolcano?.longitude,
-    selectedVolcano?.name,
-    selectedVolcano?.levelLabel,
   ]);
 
   useImperativeHandle(

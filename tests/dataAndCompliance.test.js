@@ -43,4 +43,9 @@ test("integrated UI modules do not hardcode stale Level III or static distance d
       `${rel} masih mengandung hardcode status Level III / VONA ORANGE / jarak statis`
     );
   }
+
+  const antiHoaks = fs.readFileSync(path.join(ROOT, "src/components/home/AntiHoaksCard.jsx"), "utf8");
+  for (const catId of ['"gunung"', '"gempa"', '"tsunami"', '"longsor"']) {
+    assert.ok(antiHoaks.includes(catId), `AntiHoaksCard.jsx harus membaca kategori ${catId}`);
+  }
 });
