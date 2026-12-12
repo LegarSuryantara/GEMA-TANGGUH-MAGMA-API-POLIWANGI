@@ -31,7 +31,7 @@ export const KRB_ZONES = [
     fillOpacity: 0.36,
     weight: 1.8,
     popup:
-      "<strong>Kawah Gunung Raung</strong><br/>Zona KRB III • Radius 5 km",
+      "<strong>Kawasan Rawan Bencana III (KRB III)</strong><br/>Area paling berisiko di sekitar kawah",
   },
 ];
 

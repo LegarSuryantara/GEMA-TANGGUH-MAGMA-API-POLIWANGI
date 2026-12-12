@@ -62,8 +62,8 @@ const WargaMap = forwardRef(function WargaMap(
     const group = groupRef.current;
     if (!group) return;
 
-    renderWargaLayers(group, { layers, shelters, reports, raungStatus });
-  }, [layers, shelters, reports, raungStatus]);
+    renderWargaLayers(group, { layers, shelters, reports, raungStatus, selectedVolcano });
+  }, [layers, shelters, reports, raungStatus, selectedVolcano]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -79,21 +79,25 @@ const WargaMap = forwardRef(function WargaMap(
       return;
     }
 
-    const { latitude, longitude, name, levelLabel } = selectedVolcano;
-    L.circleMarker([latitude, longitude], {
-      radius: 9,
-      color: "#b91c1c",
-      weight: 2.5,
-      fillColor: "#f97316",
-      fillOpacity: 0.9,
-    })
-      .bindPopup(
-        `<strong>${escapeHtml(name || "Lokasi Bahaya")}</strong><br/><span>${escapeHtml(levelLabel || "Status Resmi MAGMA")}</span>`
-      )
-      .addTo(volcanoLayer);
+    const { code, latitude, longitude, name, levelLabel } = selectedVolcano;
+    const sameAsPrimaryRaung = code && raungStatus?.code && code === raungStatus.code;
+    if (!sameAsPrimaryRaung) {
+      L.circleMarker([latitude, longitude], {
+        radius: 9,
+        color: "#b91c1c",
+        weight: 2.5,
+        fillColor: "#f97316",
+        fillOpacity: 0.9,
+      })
+        .bindPopup(
+          `<strong>${escapeHtml(name || "Lokasi Bahaya")}</strong><br/><span>${escapeHtml(levelLabel || "Status Resmi MAGMA")}</span>`
+        )
+        .addTo(volcanoLayer);
+    }
 
     map.flyTo([latitude, longitude], 11, { duration: 0.8 });
   }, [
+    raungStatus?.code,
     selectedVolcano?.code,
     selectedVolcano?.latitude,
     selectedVolcano?.longitude,

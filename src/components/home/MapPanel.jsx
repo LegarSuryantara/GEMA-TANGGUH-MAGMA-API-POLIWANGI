@@ -118,7 +118,7 @@ const MapPanel = forwardRef(function MapPanel(
 
           <div className="flex items-center gap-2">
             <span className="w-3.5 h-3.5 rounded-full bg-slate-300/80 border border-slate-400/50 shrink-0" />
-            <span>Sebaran Abu VONA (SW)</span>
+            <span>Sebaran Abu VONA (Bila Aktif)</span>
           </div>
 
           <div className="flex items-center gap-2">

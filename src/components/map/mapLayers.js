@@ -26,8 +26,14 @@ import {
 
 // Zona KRB PVMBG + penanda kawah.
 export function drawKrbPolygons(group, { withVolcano = true, raungStatus = null } = {}) {
+  const center =
+    Number.isFinite(Number(raungStatus?.latitude)) &&
+    Number.isFinite(Number(raungStatus?.longitude))
+      ? [Number(raungStatus.latitude), Number(raungStatus.longitude)]
+      : RAUNG.center;
+
   KRB_ZONES.forEach((zone) => {
-    const circle = L.circle(RAUNG.center, {
+    const circle = L.circle(center, {
       radius: zone.radius,
       color: zone.color,
       weight: zone.weight,
@@ -38,12 +44,12 @@ export function drawKrbPolygons(group, { withVolcano = true, raungStatus = null 
     circle.addTo(group);
   });
 
-  if (withVolcano) {
-    const volcanoName = escapeHtml(raungStatus?.name || "Gunung Raung");
-    const statusLine = escapeHtml(
-      raungStatus?.levelLabel || "Memuat status resmi MAGMA Indonesia, PVMBG"
-    );
-    L.marker(RAUNG.center, {
+  if (withVolcano && raungStatus) {
+    const volcanoName = escapeHtml(raungStatus.name || "Gunung Raung");
+    const statusLine = escapeHtml(raungStatus.levelLabel || "Status Resmi MAGMA");
+    const elevation = raungStatus.elevationM ? `<br/>Elevasi: ${raungStatus.elevationM} mdpl` : "";
+    const since = raungStatus.levelSince ? `<br/>Berlaku sejak: ${escapeHtml(raungStatus.levelSince)}` : "";
+    L.marker(center, {
       icon: L.divIcon({
         html: volcanoIconHtml(),
         className: "",
@@ -52,7 +58,7 @@ export function drawKrbPolygons(group, { withVolcano = true, raungStatus = null 
       }),
     })
       .bindPopup(
-        `<strong>${volcanoName}</strong><br/>Status: ${statusLine}<br/><small>Sumber: MAGMA Indonesia, PVMBG</small>`
+        `<strong>Gunung ${volcanoName}</strong><br/>Status: ${statusLine}${elevation}${since}<br/><small>Sumber: MAGMA Indonesia, PVMBG</small>`
       )
       .addTo(group);
   }
@@ -100,12 +106,19 @@ export function drawVonaPlume(group) {
 // Isi layer peta Beranda Warga.
 export function renderWargaLayers(
   group,
-  { layers = {}, shelters = [], reports = [], raungStatus = null } = {}
+  { layers = {}, shelters = [], reports = [], raungStatus = null, selectedVolcano = null } = {}
 ) {
   group.clearLayers();
 
-  if (layers.krb) drawKrbPolygons(group, { raungStatus });
-  if (layers.vona) drawVonaPlume(group);
+  const showingDifferentTarget =
+    selectedVolcano && selectedVolcano.code && selectedVolcano.code !== (raungStatus?.code || "RAU");
+
+  if (layers.krb) {
+    drawKrbPolygons(group, { withVolcano: !showingDifferentTarget, raungStatus });
+  }
+  if (layers.vona && raungStatus?.hasVona) {
+    drawVonaPlume(group);
+  }
   if (!layers.jalur) return;
 
   const primary = shelters[0];
@@ -155,7 +168,7 @@ export function renderWargaLayers(
 export function renderRelawanLayers(group, { shelters = [], raungStatus = null } = {}) {
   group.clearLayers();
   drawKrbPolygons(group, { withVolcano: false, raungStatus });
-  drawVonaPlume(group);
+  if (raungStatus?.hasVona) drawVonaPlume(group);
 
   const primary = shelters[0];
   const route = primary ? [...EVACUATION_ROUTE, primary.pos] : EVACUATION_ROUTE;
