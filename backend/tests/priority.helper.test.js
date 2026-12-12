@@ -36,6 +36,18 @@ test("scoreResident weights KRB III, Tandu, and proximity higher than KRB I with
 
   assert.ok(urgent.priorityScore > low.priorityScore);
   assert.equal(urgent.distance, "0 m");
+
+  const withoutAid = scoreResident(
+    {
+      lat: DEFAULT_HAZARD_POINT.lat,
+      lng: DEFAULT_HAZARD_POINT.lng,
+      krbZone: "Zona KRB I",
+      tags: ["Lansia", "Tanpa Alat Bantu"],
+    },
+    DEFAULT_HAZARD_POINT
+  );
+  // 15 (KRB I) + 20 (Lansia) + 0 (Tanpa Alat Bantu) + 40 (distance=0) = 75
+  assert.equal(withoutAid.priorityScore, 75);
 });
 
 test("rankResidents sorts incomplete residents by highest score first and pushes done to the bottom", () => {

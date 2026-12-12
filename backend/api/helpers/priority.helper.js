@@ -8,6 +8,7 @@ const DEFAULT_HAZARD_POINT = Object.freeze({ lat: -8.1258, lng: 114.0422 });
 const TAG_WEIGHTS = Object.freeze({
   Tandu: 30,
   "Kursi Roda": 25,
+  "Tanpa Alat Bantu": 0,
   Lansia: 20,
   "Ibu Hamil": 20,
   Disabilitas: 20,
@@ -48,7 +49,7 @@ function nearestHazardPoint(point, volcanoes = []) {
 
 function scoreResident(resident, hazardPoint = DEFAULT_HAZARD_POINT) {
   const km = distanceKm({ lat: resident.lat, lng: resident.lng }, hazardPoint);
-  const tagScore = (resident.tags || []).reduce((sum, tag) => sum + (TAG_WEIGHTS[tag] || 10), 0);
+  const tagScore = (resident.tags || []).reduce((sum, tag) => sum + (TAG_WEIGHTS[tag] ?? 10), 0);
   const proximityScore = Math.max(0, 40 - km * 4);
   const priorityScore = Math.round((krbWeight(resident.krbZone) + tagScore + proximityScore) * 10) / 10;
   return {

@@ -61,7 +61,7 @@ export default function KpiLogistics() {
     {
       key: "posko",
       label: "Posko Aman",
-      value: `${kpi.posko.toLocaleString("id-ID")}/1.000`,
+      value: `${kpi.posko.toLocaleString("id-ID")}/${(kpi.poskoCapacity ?? 0).toLocaleString("id-ID")}`,
       Icon: HomeIcon,
       card: "border-[#b7e9ce] bg-[#eefbf3]",
       icon: "text-[#169b65]",

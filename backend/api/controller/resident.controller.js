@@ -13,7 +13,14 @@ const {
 } = require("../database/resident.database");
 
 const DEFAULT_VILLAGE = Object.freeze({ lat: -8.1612, lng: 114.0184 });
-const ALLOWED_TAGS = ["Lansia", "Disabilitas", "Ibu Hamil", "Kursi Roda", "Tandu"];
+const VULNERABILITY_CATEGORIES = ["Lansia", "Disabilitas", "Ibu Hamil"];
+const AID_NEEDS = ["Kursi Roda", "Tandu", "Tanpa Alat Bantu"];
+const ALLOWED_TAGS = [...VULNERABILITY_CATEGORIES, ...AID_NEEDS];
+const PRIORITY_SCALE_ZONES = Object.freeze({
+  1: "Zona KRB I (PVMBG)",
+  2: "Zona KRB II (PVMBG)",
+  3: "Zona KRB III (PVMBG)",
+});
 
 const cleanText = (value) =>
   sanitizeHtml(String(value ?? ""), { allowedTags: [], allowedAttributes: {} }).trim();
@@ -32,13 +39,16 @@ function parseCoordString(coordText) {
 const createSchema = Joi.object({
   name: Joi.string().trim().min(2).max(120).required(),
   address: Joi.string().trim().max(200).allow("").default("Dusun Krajan"),
-  tags: Joi.array().items(Joi.string().valid(...ALLOWED_TAGS)).min(1).max(5).required(),
+  vulnerabilityCategories: Joi.array().items(Joi.string().valid(...VULNERABILITY_CATEGORIES)).min(1).max(3),
+  aidNeeds: Joi.array().items(Joi.string().valid(...AID_NEEDS)).min(1).max(3),
+  priorityScale: Joi.number().integer().valid(1, 2, 3),
+  tags: Joi.array().items(Joi.string().valid(...ALLOWED_TAGS)).min(1).max(6),
   krbZone: Joi.string().trim().max(80).default("Zona KRB II (PVMBG)"),
   lat: Joi.number().min(-11.5).max(6.5),
   lng: Joi.number().min(94.5).max(141.5),
   coordinate: Joi.string().trim().max(120).allow(""),
   shelterId: Joi.number().integer().positive().allow(null),
-});
+}).or("tags", "vulnerabilityCategories");
 
 const statusSchema = Joi.object({
   status: Joi.string().valid("pending", "in_progress", "done"),
@@ -73,8 +83,29 @@ const create = ({ config, db }) => async (req, res) => {
   const data = validate(createSchema, req.body);
   const name = cleanText(data.name);
   const address = cleanText(data.address || "Dusun Krajan") || "Dusun Krajan";
-  const krbZone = cleanText(data.krbZone || "Zona KRB II (PVMBG)") || "Zona KRB II (PVMBG)";
+  const scaleZone = data.priorityScale ? PRIORITY_SCALE_ZONES[data.priorityScale] : null;
+  const krbZone = cleanText(scaleZone || data.krbZone || "Zona KRB II (PVMBG)") || "Zona KRB II (PVMBG)";
+
   if (name.length < 2) throw new HttpError(400, "Nama warga minimal 2 karakter.");
+  if (!/KRB\s+(III|II|I)\b/i.test(krbZone)) {
+    throw new HttpError(400, "Skala zonasi bahaya harus Zona KRB I, KRB II, atau KRB III.");
+  }
+
+  const combinedTags = [
+    ...new Set([
+      ...(data.vulnerabilityCategories || []),
+      ...(data.aidNeeds || []),
+      ...(data.tags || []),
+    ]),
+  ];
+  const hasCategory = combinedTags.some((t) => VULNERABILITY_CATEGORIES.includes(t));
+  if (!hasCategory) {
+    throw new HttpError(400, "Pilih minimal satu kategori kerentanan (Lansia, Disabilitas, atau Ibu Hamil).");
+  }
+
+  if (data.coordinate && String(data.coordinate).trim() !== "" && !parseCoordString(data.coordinate)) {
+    throw new HttpError(400, "Format koordinat rumah tidak valid atau di luar wilayah Indonesia.");
+  }
 
   const parsedCoord = parseCoordString(data.coordinate);
   const lat =
@@ -94,7 +125,7 @@ const create = ({ config, db }) => async (req, res) => {
       lat,
       lng,
       krbZone,
-      tags: [...new Set(data.tags)],
+      tags: combinedTags,
       shelterId: data.shelterId ?? null,
       createdBy: req.user.id,
     },

@@ -32,7 +32,7 @@ const ACTIONS = {
 };
 
 export default function EvacueeCard({ resident, onAdvance }) {
-  const { name, priority, distance, tags, status } = resident;
+  const { name, address, krbZone, priorityScore, priority, distance, tags, status } = resident;
   const tone = PRIORITY_TONE[priority] || DEFAULT_TONE;
   const action = ACTIONS[status];
 
@@ -47,7 +47,7 @@ export default function EvacueeCard({ resident, onAdvance }) {
           <span
             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${tone.badge}`}
           >
-            #{priority} Prioritas
+            #{priority} Prioritas{priorityScore !== undefined ? ` • Skor ${priorityScore}` : ""}
           </span>
           <span
             className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border ${tone.distance}`}
@@ -55,10 +55,20 @@ export default function EvacueeCard({ resident, onAdvance }) {
             <MapPinIcon size={12} />
             {distance}
           </span>
+          {krbZone && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+              {krbZone}
+            </span>
+          )}
         </div>
 
-        <div className="text-[16px] sm:text-[17px] font-bold text-[#17212f]">
-          {name}
+        <div>
+          <div className="text-[16px] sm:text-[17px] font-bold text-[#17212f]">
+            {name}
+          </div>
+          {address && (
+            <div className="text-xs text-slate-500 mt-0.5">{address}</div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">

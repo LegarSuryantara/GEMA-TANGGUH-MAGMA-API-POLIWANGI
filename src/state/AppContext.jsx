@@ -98,6 +98,7 @@ export function AppProvider({ children }) {
   const [sos, setSos] = useState({ status: "idle" });
   const [dashboardSummary, setDashboardSummary] = useState(null);
   const [pendingVolunteers, setPendingVolunteers] = useState([]);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [offlineQueueCount, setOfflineQueueCount] = useState(0);
   const [syncingQueue, setSyncingQueue] = useState(false);
 
@@ -235,6 +236,7 @@ export function AppProvider({ children }) {
     if (pendRes.status === "fulfilled" && Array.isArray(pendRes.value?.items)) {
       setPendingVolunteers(pendRes.value.items);
     }
+    setLastSyncedAt(new Date().toISOString());
   }, [offline, user]);
 
   useEffect(() => {
@@ -248,7 +250,22 @@ export function AppProvider({ children }) {
   useEffect(() => {
     fetchReports();
     fetchRelawanData();
-  }, [fetchReports, fetchRelawanData]);
+    if (USE_MOCK || offline || !user || user.role !== "relawan" || !user.isVerified) {
+      return undefined;
+    }
+    // Polling internal dasbor relawan setiap 15 detik agar data warga/posko/laporan selalu live.
+    const timer = setInterval(() => {
+      fetchReports();
+      fetchRelawanData();
+      fetchPublicData();
+    }, 15 * 1000);
+    return () => clearInterval(timer);
+  }, [fetchReports, fetchRelawanData, fetchPublicData, offline, user]);
+
+  const refreshDashboard = useCallback(async () => {
+    await Promise.all([fetchPublicData(), fetchReports(), fetchRelawanData()]);
+    showToast("Data live dasbor relawan diperbarui");
+  }, [fetchPublicData, fetchReports, fetchRelawanData, showToast]);
 
   // Sinkronisasi otomatis antrean laporan luring Dexie saat kembali online & sudah login.
   const syncOfflineQueue = useCallback(async () => {
@@ -611,7 +628,19 @@ export function AppProvider({ children }) {
     }
   };
 
-  const addResident = async ({ name, address, tags, coordinate, krbZone }) => {
+  const addResident = async ({
+    name,
+    address,
+    vulnerabilityCategories,
+    aidNeeds,
+    priorityScale,
+    tags,
+    coordinate,
+    lat,
+    lng,
+    krbZone,
+    shelterId,
+  }) => {
     if (USE_MOCK) {
       setResidents((list) => [
         ...list,
@@ -622,11 +651,12 @@ export function AppProvider({ children }) {
           name,
           address: address || "Dusun Krajan",
           tags: tags?.length ? tags : ["Lansia"],
+          krbZone: krbZone || "Zona KRB II (PVMBG)",
           status: "pending",
         },
       ]);
       showToast(`Prioritas evakuasi untuk ${name} disimpan`);
-      return;
+      return true;
     }
 
     try {
@@ -635,15 +665,24 @@ export function AppProvider({ children }) {
         body: {
           name,
           address: address || "Dusun Krajan",
+          vulnerabilityCategories,
+          aidNeeds,
+          priorityScale,
           tags: tags?.length ? tags : ["Lansia"],
           coordinate: coordinate || "",
+          lat,
+          lng,
           krbZone: krbZone || "Zona KRB II (PVMBG)",
+          shelterId: shelterId ?? null,
         },
       });
+      pushTimeline(`Warga rentan ditambahkan: ${name} (${krbZone || "KRB II"})`, "amber");
       await fetchRelawanData();
       showToast(data.message || `Prioritas evakuasi untuk ${name} disimpan`);
+      return true;
     } catch (err) {
       showToast(err.message || "Gagal menambah data warga rentan");
+      return false;
     }
   };
 
@@ -711,7 +750,12 @@ export function AppProvider({ children }) {
 
   // ---------- turunan ----------
   const kpi = useMemo(() => {
-    const redPending = residents.filter((r) => r.priority === 1 && r.status !== "done").length;
+    const redPending = residents.filter(
+      (r) =>
+        r.status !== "done" &&
+        (r.priority === 1 || Number(r.priorityScore) >= 75 || /KRB\s*III/i.test(r.krbZone || ""))
+    ).length;
+    const totalCapacity = shelters.reduce((sum, s) => sum + (Number(s.capacity) || 0), 0);
     if (!USE_MOCK) {
       // Mode API: angka dari database desa (GET /api/dasbor/summary + daftar warga rentan).
       return {
@@ -720,7 +764,7 @@ export function AppProvider({ children }) {
         posko:
           dashboardSummary?.totalShelterOccupied ??
           shelters.reduce((sum, s) => sum + (Number(s.occupied) || 0), 0),
-        // Armada siaga belum dikelola backend: konstanta prototipe (mockup 6 unit).
+        poskoCapacity: dashboardSummary?.totalShelterCapacity ?? totalCapacity,
         armada: 6,
       };
     }
@@ -729,6 +773,7 @@ export function AppProvider({ children }) {
       rentan: 139 + residents.length,
       merah: 27 + redPending + (isSosAktif ? 1 : 0),
       posko: 820 + evacuated,
+      poskoCapacity: totalCapacity || 1000,
       armada: 6,
     };
   }, [residents, shelters, dashboardSummary, isSosAktif]);
@@ -767,12 +812,12 @@ export function AppProvider({ children }) {
     user, offline, notifEnabled, notifZoneLabel, hazard, mapLayers,
     hazardsPayload, hazardsLoading, hazardsError, volcanoes, raungStatus, latestEruption,
     shelters, residents, reports, timeline, sos, isSosAktif,
-    dashboardSummary, pendingVolunteers, offlineQueueCount, syncingQueue,
+    dashboardSummary, pendingVolunteers, lastSyncedAt, offlineQueueCount, syncingQueue,
     toast, kpi, sitrep,
     // actions
     loginUser, registerUser, logoutUser,
     setHazard, toggleOffline, toggleNotification, toggleMapLayer,
-    refreshHazards: fetchPublicData, syncOfflineQueue,
+    refreshHazards: fetchPublicData, refreshDashboard, syncOfflineQueue,
     sendSos, cancelSos, verifySos, markSosPicked,
     addReport, advanceResident, addResident, verifyReport, addShelter, approveVolunteer,
     showToast, dismissToast, copySitrep,

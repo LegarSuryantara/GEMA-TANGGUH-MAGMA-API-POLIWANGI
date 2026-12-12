@@ -281,3 +281,49 @@ test("offline batch sync is idempotent on clientEventId", async () => {
   assert.equal(secondBody.syncedCount, 0);
   assert.equal(secondBody.duplicateCount, 2);
 });
+
+test("POST /api/residents validates vulnerability categories, aid needs, priority scale, and coordinates", async () => {
+  const relawan = await makeSession("relawan", true);
+
+  const missingCat = await fetch(`${api}/api/residents`, {
+    method: "POST",
+    headers: authJson(relawan.token),
+    body: JSON.stringify({
+      name: "Budi",
+      address: "Krajan",
+      tags: ["Kursi Roda"],
+    }),
+  });
+  assert.equal(missingCat.status, 400);
+
+  const badCoord = await fetch(`${api}/api/residents`, {
+    method: "POST",
+    headers: authJson(relawan.token),
+    body: JSON.stringify({
+      name: "Budi",
+      address: "Krajan",
+      vulnerabilityCategories: ["Lansia"],
+      aidNeeds: ["Tanpa Alat Bantu"],
+      priorityScale: 3,
+      coordinate: "bukan-koordinat",
+    }),
+  });
+  assert.equal(badCoord.status, 400);
+
+  const valid = await fetch(`${api}/api/residents`, {
+    method: "POST",
+    headers: authJson(relawan.token),
+    body: JSON.stringify({
+      name: "Mbah Darmin",
+      address: "Dusun Krajan RT 02",
+      vulnerabilityCategories: ["Lansia"],
+      aidNeeds: ["Tanpa Alat Bantu"],
+      priorityScale: 3,
+      coordinate: "-8.1480, 114.0310",
+    }),
+  });
+  assert.equal(valid.status, 201);
+  const body = await valid.json();
+  assert.equal(body.resident.krbZone, "Zona KRB III (PVMBG)");
+  assert.deepEqual(body.resident.tags, ["Lansia", "Tanpa Alat Bantu"]);
+});
