@@ -26,7 +26,44 @@ Saat krisis bencana geologi terjadi di tingkat desa (Destana), warga dan relawan
 - **Frontend PWA:** React 18, Vite 6, Tailwind CSS 3, Leaflet + OpenStreetMap (ODbL), Dexie (IndexedDB), `vite-plugin-pwa` (Workbox + W3C Web Push).
 - **Backend API:** Node.js 20+, Express 5, Knex.js + `mysql2` (MySQL 8.4 / MariaDB 10.4+), Joi, `bcryptjs`, `jsonwebtoken` (HS256), `helmet`, `cors`, `express-rate-limit`, `multer` + `sharp`, `sanitize-html`, `web-push` (RFC 8292 VAPID).
 
-Inventaris lengkap komponen, versi, repositori sumber, dan jenis lisensi tersedia pada [lisensi-runtime.csv](./lisensi-runtime.csv) dan [lisensi-open-source.csv](./lisensi-open-source.csv) (diperbarui melalui `npm run licenses`).
+Inventaris lengkap seluruh 533 paket dependensi tersedia pada [lisensi-open-source.csv](./lisensi-open-source.csv) dan komponen utama pada [lisensi-runtime.csv](./lisensi-runtime.csv) (diperbarui melalui `npm run licenses`), serta diringkas pada tabel berikut (**0 komponen proprietary**):
+
+| Komponen & Versi | Lingkup | Lisensi | Sumber / Repositori |
+|---|---|---|---|
+| `react@18.3.1` | Frontend Runtime | `MIT` | https://github.com/facebook/react |
+| `react-dom@18.3.1` | Frontend Runtime | `MIT` | https://github.com/facebook/react |
+| `leaflet@1.9.4` | Frontend Runtime | `BSD-2-Clause` | https://github.com/Leaflet/Leaflet |
+| `dexie@4.4.7` | Frontend Runtime | `Apache-2.0` | https://github.com/dexie/Dexie.js |
+| `lucide-react@0.468.0` | Frontend Runtime | `ISC` | https://github.com/lucide-icons/lucide |
+| `zod@4.6.7` | Frontend Runtime | `MIT` | https://github.com/colinhacks/zod |
+| `vite@6.4.6` | Frontend Build | `MIT` | https://github.com/vitejs/vite |
+| `@vitejs/plugin-react@4.7.0` | Frontend Build | `MIT` | https://github.com/vitejs/vite-plugin-react |
+| `vite-plugin-pwa@0.21.2` | Frontend Build (PWA) | `MIT` | https://github.com/vite-pwa/vite-plugin-pwa |
+| `tailwindcss@3.4.19` | Frontend Build | `MIT` | https://github.com/tailwindlabs/tailwindcss |
+| `postcss@8.5.34` | Frontend Build | `MIT` | https://github.com/postcss/postcss |
+| `autoprefixer@10.7.1` | Frontend Build | `MIT` | https://github.com/postcss/autoprefixer |
+| `express@5.3.0` | Backend Runtime | `MIT` | https://github.com/expressjs/express |
+| `knex@3.3.0` | Backend Runtime | `MIT` | https://github.com/knex/knex |
+| `mysql2@3.26.6` | Backend Runtime | `MIT` | https://github.com/sidorares/node-mysql2 |
+| `bcryptjs@3.0.3` | Backend Runtime | `BSD-3-Clause` | https://github.com/dcodeIO/bcrypt.js |
+| `jsonwebtoken@9.0.3` | Backend Runtime | `MIT` | https://github.com/auth0/node-jsonwebtoken |
+| `joi@18.3.2` | Backend Runtime | `BSD-3-Clause` | https://github.com/hapijs/joi |
+| `helmet@8.3.1` | Backend Runtime | `MIT` | https://github.com/helmetjs/helmet |
+| `cors@2.8.6` | Backend Runtime | `MIT` | https://github.com/expressjs/cors |
+| `compression@1.8.2` | Backend Runtime | `MIT` | https://github.com/expressjs/compression |
+| `express-rate-limit@8.7.6` | Backend Runtime | `MIT` | https://github.com/express-rate-limit/express-rate-limit |
+| `multer@2.5.0` | Backend Runtime | `MIT` | https://github.com/expressjs/multer |
+| `sharp@0.35.6` | Backend Runtime | `Apache-2.0` | https://github.com/lovell/sharp |
+| `sanitize-html@2.18.2` | Backend Runtime | `MIT` | https://github.com/apostrophecms/apostrophe |
+| `web-push@3.6.7` | Backend Runtime | `MPL-2.0` | https://github.com/web-push-libs/web-push |
+| `fast-xml-parser@5.12.1` | Backend Runtime | `MIT` | https://github.com/NaturalIntelligence/fast-xml-parser |
+| `morgan@1.12.1` | Backend Runtime | `MIT` | https://github.com/expressjs/morgan |
+| `dotenv@17.4.2` | Backend Runtime | `BSD-2-Clause` | https://github.com/motdotla/dotenv |
+| `mysql@8.4 / mariadb@10.4` | Basis Data | `GPL-2.0` | https://www.mysql.com |
+| `openstreetmap-tiles@ODbL` | Layanan Peta | `ODbL-1.0` | https://www.openstreetmap.org/copyright |
+| `w3c-web-push-vapid@RFC8292` | Standar Web Push | `W3C / IETF Open Standard` | https://datatracker.ietf.org/doc/html/rfc8292 |
+
+Laporan pemindaian kerentanan dependensi tersedia pada [npm-audit-report.txt](./npm-audit-report.txt), koleksi pengujian Postman pada [GEMA-TANGGUH.postman_collection.json](./GEMA-TANGGUH.postman_collection.json), dan laporan skenario uji E2E pada [LAPORAN_UJI_E2E.md](./LAPORAN_UJI_E2E.md).
 
 ---
 
