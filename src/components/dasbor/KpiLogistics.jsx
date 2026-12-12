@@ -1,43 +1,29 @@
-import { HomeIcon, TruckIcon, UsersIcon, WarningIcon } from "../icons/Icons.jsx";
+import { useState } from "react";
+import { HomeIcon, PlusIcon, TruckIcon, UsersIcon, WarningIcon } from "../icons/Icons.jsx";
 import { useApp } from "../../context/AppContext.jsx";
+import LogistikModal from "./LogistikModal.jsx";
 
-const LOGISTICS = [
-  {
-    label: "Masker Debu & N95",
-    value: "1.200 / 2.000 pcs",
-    pct: 60,
-    bar: "bg-[#ea7915]",
-    text: "text-[#b45309]",
-    aria: "Masker Debu dan N95",
-  },
-  {
-    label: "Air Bersih & Tangki Posko",
-    value: "8.500 / 10.000 L",
-    pct: 85,
-    bar: "bg-[#0284c7]",
-    text: "text-[#0369a1]",
-    aria: "Air bersih dan tangki posko",
-  },
-  {
-    label: "Selimut & Kasur Lansia",
-    value: "240 / 300 unit",
-    pct: 80,
-    bar: "bg-[#169b65]",
-    text: "text-[#0f7d52]",
-    aria: "Selimut dan kasur lansia",
-  },
-  {
-    label: "Tabung Oksigen Darurat",
-    value: "12 / 15 unit",
-    pct: 80,
-    bar: "bg-[#169b65]",
-    text: "text-[#0f7d52]",
-    aria: "Tabung oksigen darurat",
-  },
-];
+const TONE_STYLES = {
+  amber: { bar: "bg-[#ea7915]", text: "text-[#b45309]" },
+  sky: { bar: "bg-[#0284c7]", text: "text-[#0369a1]" },
+  green: { bar: "bg-[#169b65]", text: "text-[#0f7d52]" },
+  red: { bar: "bg-[#dc2626]", text: "text-[#b91c1c]" },
+};
 
 export default function KpiLogistics() {
-  const { kpi } = useApp();
+  const { kpi, logistics } = useApp();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+
+  const openAdd = () => {
+    setEditingItem(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (item) => {
+    setEditingItem(item);
+    setModalOpen(true);
+  };
 
   const tiles = [
     {
@@ -105,33 +91,79 @@ export default function KpiLogistics() {
       </div>
 
       <div className="space-y-3">
-        <h3 className="text-[13px] font-semibold text-slate-700">
-          Monitor Logistik Posko
-        </h3>
-        {LOGISTICS.map(({ label, value, pct, bar, text, aria }) => (
-          <div key={label} className="space-y-1.5">
-            <div className="flex items-start justify-between gap-3 text-[12px] sm:text-[12.5px]">
-              <span className="text-slate-700 min-w-0">
-                {label}: {value}
-              </span>
-              <span className={`font-semibold shrink-0 ${text}`}>{pct}%</span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label={aria}
-              aria-valuenow={pct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="h-2 rounded-full bg-slate-100 overflow-hidden"
-            >
-              <div
-                className={`h-full rounded-full ${bar}`}
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-          </div>
-        ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[13px] font-semibold text-slate-700">
+            Monitor Logistik Posko
+          </h3>
+          <button
+            type="button"
+            onClick={openAdd}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#169b65] hover:bg-[#118355] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+          >
+            <PlusIcon size={13} />
+            <span>Tambah Logistik</span>
+          </button>
+        </div>
+
+        {logistics.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            Belum ada data logistik tersimpan di server. Klik &quot;Tambah Logistik&quot; untuk menambahkan.
+          </p>
+        ) : (
+          logistics.map((item) => {
+            const pct =
+              item.target > 0
+                ? Math.min(100, Math.max(0, Math.round((item.available / item.target) * 100)))
+                : 0;
+            const style = TONE_STYLES[item.tone] || TONE_STYLES.green;
+            const valueText = `${Number(item.available).toLocaleString("id-ID")} / ${Number(
+              item.target
+            ).toLocaleString("id-ID")} ${item.unit}`;
+
+            return (
+              <div key={item.id} className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[12px] sm:text-[12.5px]">
+                  <span className="text-slate-700 min-w-0 truncate">
+                    {item.name}: <strong>{valueText}</strong>
+                    {item.isFleet && (
+                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-[10px] font-semibold text-sky-700">
+                        Armada
+                      </span>
+                    )}
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className={`font-semibold ${style.text}`}>{pct}%</span>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      className="px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label={item.name}
+                  aria-valuenow={pct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="h-2 rounded-full bg-slate-100 overflow-hidden"
+                >
+                  <div
+                    className={`h-full rounded-full ${style.bar}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
+
+      {modalOpen && (
+        <LogistikModal initialItem={editingItem} onClose={() => setModalOpen(false)} />
+      )}
     </section>
   );
 }

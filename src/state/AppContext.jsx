@@ -98,6 +98,7 @@ export function AppProvider({ children }) {
   const [sos, setSos] = useState({ status: "idle" });
   const [dashboardSummary, setDashboardSummary] = useState(null);
   const [pendingVolunteers, setPendingVolunteers] = useState([]);
+  const [logistics, setLogistics] = useState([]);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [offlineQueueCount, setOfflineQueueCount] = useState(0);
   const [syncingQueue, setSyncingQueue] = useState(false);
@@ -172,9 +173,10 @@ export function AppProvider({ children }) {
     }
 
     try {
-      const [hazRes, shelRes] = await Promise.allSettled([
+      const [hazRes, shelRes, logRes] = await Promise.allSettled([
         apiRequest("/api/magma/hazards"),
         apiRequest("/api/shelters"),
+        apiRequest("/api/logistics"),
       ]);
 
       if (hazRes.status === "fulfilled") {
@@ -189,6 +191,9 @@ export function AppProvider({ children }) {
 
       if (shelRes.status === "fulfilled" && Array.isArray(shelRes.value?.items)) {
         setShelters(shelRes.value.items);
+      }
+      if (logRes.status === "fulfilled" && Array.isArray(logRes.value?.items)) {
+        setLogistics(logRes.value.items);
       }
     } finally {
       setHazardsLoading(false);
@@ -748,6 +753,50 @@ export function AppProvider({ children }) {
     }
   };
 
+  const saveLogisticsItem = async ({ id, name, available, target, unit, tone, isFleet }) => {
+    if (USE_MOCK) {
+      setLogistics((list) => {
+        if (id) {
+          return list.map((item) =>
+            item.id === id ? { ...item, name, available, target, unit, tone, isFleet } : item
+          );
+        }
+        return [
+          ...list,
+          { id: Date.now(), name, available, target, unit, tone, isFleet: Boolean(isFleet) },
+        ];
+      });
+      showToast(id ? `Stok "${name}" diperbarui` : `Logistik "${name}" ditambahkan`);
+      return true;
+    }
+
+    try {
+      const payload = {
+        name,
+        available: Number(available),
+        target: Number(target),
+        unit,
+        tone,
+        isFleet: Boolean(isFleet),
+      };
+      const data = id
+        ? await apiRequest(`/api/logistics/${id}`, { method: "PATCH", body: payload })
+        : await apiRequest("/api/logistics", { method: "POST", body: payload });
+      pushTimeline(
+        id
+          ? `Logistik diperbarui: ${name} (${available}/${target} ${unit})`
+          : `Logistik ditambahkan: ${name} (${available}/${target} ${unit})`,
+        "green"
+      );
+      await Promise.all([fetchPublicData(), fetchRelawanData()]);
+      showToast(data.message || `Data logistik "${name}" tersimpan`);
+      return true;
+    } catch (err) {
+      showToast(err.message || "Gagal menyimpan data logistik");
+      return false;
+    }
+  };
+
   // ---------- turunan ----------
   const kpi = useMemo(() => {
     const redPending = residents.filter(
@@ -756,8 +805,12 @@ export function AppProvider({ children }) {
         (r.priority === 1 || Number(r.priorityScore) >= 75 || /KRB\s*III/i.test(r.krbZone || ""))
     ).length;
     const totalCapacity = shelters.reduce((sum, s) => sum + (Number(s.capacity) || 0), 0);
+    const fleetSum = logistics
+      .filter((item) => item.isFleet)
+      .reduce((sum, item) => sum + (Number(item.available) || 0), 0);
+    const armadaCount = logistics.some((item) => item.isFleet) ? fleetSum : 6;
     if (!USE_MOCK) {
-      // Mode API: angka dari database desa (GET /api/dasbor/summary + daftar warga rentan).
+      // Mode API: angka dari database desa (GET /api/dasbor/summary + daftar warga rentan + logistik).
       return {
         rentan: dashboardSummary?.totalResidents ?? residents.length,
         merah: redPending + (isSosAktif ? 1 : 0),
@@ -765,7 +818,7 @@ export function AppProvider({ children }) {
           dashboardSummary?.totalShelterOccupied ??
           shelters.reduce((sum, s) => sum + (Number(s.occupied) || 0), 0),
         poskoCapacity: dashboardSummary?.totalShelterCapacity ?? totalCapacity,
-        armada: 6,
+        armada: armadaCount,
       };
     }
     const evacuated = residents.filter((r) => r.status === "done").length;
@@ -774,9 +827,9 @@ export function AppProvider({ children }) {
       merah: 27 + redPending + (isSosAktif ? 1 : 0),
       posko: 820 + evacuated,
       poskoCapacity: totalCapacity || 1000,
-      armada: 6,
+      armada: armadaCount,
     };
-  }, [residents, shelters, dashboardSummary, isSosAktif]);
+  }, [residents, shelters, logistics, dashboardSummary, isSosAktif]);
 
   const { volcanoes, raungStatus, latestEruption } = useMemo(() => {
     const gun = hazardsPayload?.categories?.find((c) => c.id === "gunung");
@@ -812,14 +865,14 @@ export function AppProvider({ children }) {
     user, offline, notifEnabled, notifZoneLabel, hazard, mapLayers,
     hazardsPayload, hazardsLoading, hazardsError, volcanoes, raungStatus, latestEruption,
     shelters, residents, reports, timeline, sos, isSosAktif,
-    dashboardSummary, pendingVolunteers, lastSyncedAt, offlineQueueCount, syncingQueue,
+    dashboardSummary, pendingVolunteers, logistics, lastSyncedAt, offlineQueueCount, syncingQueue,
     toast, kpi, sitrep,
     // actions
     loginUser, registerUser, logoutUser,
     setHazard, toggleOffline, toggleNotification, toggleMapLayer,
     refreshHazards: fetchPublicData, refreshDashboard, syncOfflineQueue,
     sendSos, cancelSos, verifySos, markSosPicked,
-    addReport, advanceResident, addResident, verifyReport, addShelter, approveVolunteer,
+    addReport, advanceResident, addResident, verifyReport, addShelter, approveVolunteer, saveLogisticsItem,
     showToast, dismissToast, copySitrep,
   };
 

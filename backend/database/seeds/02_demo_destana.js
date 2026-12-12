@@ -108,4 +108,55 @@ exports.seed = async function seedDestana(knex) {
       });
     }
   }
+
+  const existingLogistics = await knex("logistics").count({ cnt: "*" }).first();
+  if (Number(existingLogistics?.cnt || 0) === 0) {
+    await knex("logistics").insert([
+      {
+        name: "Masker Debu & N95",
+        available: 1200,
+        target: 2000,
+        unit: "pcs",
+        tone: "amber",
+        is_fleet: false,
+        updated_by: creatorId,
+      },
+      {
+        name: "Air Bersih & Tangki Posko",
+        available: 8500,
+        target: 10000,
+        unit: "L",
+        tone: "sky",
+        is_fleet: false,
+        updated_by: creatorId,
+      },
+      {
+        name: "Selimut & Kasur Lansia",
+        available: 240,
+        target: 300,
+        unit: "unit",
+        tone: "green",
+        is_fleet: false,
+        updated_by: creatorId,
+      },
+      {
+        name: "Tabung Oksigen Darurat",
+        available: 12,
+        target: 15,
+        unit: "unit",
+        tone: "green",
+        is_fleet: false,
+        updated_by: creatorId,
+      },
+      {
+        name: "Armada Siaga Desa",
+        available: 6,
+        target: 8,
+        unit: "unit",
+        tone: "sky",
+        is_fleet: true,
+        updated_by: creatorId,
+      },
+    ]);
+  }
 };

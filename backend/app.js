@@ -9,6 +9,7 @@ const { createNotificationRouter } = require("./api/routes/notification.routes")
 const { createShelterRouter } = require("./api/routes/shelter.routes");
 const { createResidentRouter } = require("./api/routes/resident.routes");
 const { createReportRouter } = require("./api/routes/report.routes");
+const { createLogisticsRouter } = require("./api/routes/logistics.routes");
 const { verifyToken, requireVerifiedRelawan } = require("./api/middleware/auth.middleware");
 const { summary: dashboardSummary } = require("./api/controller/resident.controller");
 const { createMagmaClient } = require("./api/service/magma.client.service");
@@ -40,6 +41,7 @@ function createApp(config, db, deps = {}) {
   app.use("/api/shelters", createShelterRouter({ config, db }));
   app.use("/api/residents", createResidentRouter({ config, db, magmaClient }));
   app.use("/api/reports", createReportRouter({ config, db }));
+  app.use("/api/logistics", createLogisticsRouter({ config, db }));
   app.get(
     "/api/dasbor/summary",
     verifyToken({ config, db }),
