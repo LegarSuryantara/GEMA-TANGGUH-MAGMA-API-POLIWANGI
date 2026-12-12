@@ -184,3 +184,59 @@ test("MAGMA rate-limit and poller settings parse defaults and overrides", () => 
   assert.equal(custom.magma.dailySoftLimit, 1200);
   assert.equal(custom.magma.dailyHardLimit, 1200);
 });
+
+// --- Deploy (Render + Aiven) ---
+const { resolveDatabaseSsl } = require("../api/config/env.config");
+
+const CA_PEM = "-----BEGIN CERTIFICATE-----\nMIIBuji\n-----END CERTIFICATE-----";
+
+test("loadConfig uses Render's PORT when APP_PORT is not set", () => {
+  assert.equal(loadConfig(validEnv({ APP_PORT: undefined, PORT: "10000" })).app.port, 10000);
+});
+
+test("loadConfig prefers APP_PORT over PORT", () => {
+  assert.equal(loadConfig(validEnv({ APP_PORT: "8084", PORT: "10000" })).app.port, 8084);
+});
+
+test("loadConfig falls back to port 8084 without APP_PORT and PORT", () => {
+  assert.equal(loadConfig(validEnv({ APP_PORT: undefined })).app.port, 8084);
+});
+
+test("resolveDatabaseSsl verifies the server with DATABASE_SSL_CA", () => {
+  assert.deepEqual(resolveDatabaseSsl({ DATABASE_SSL_CA: CA_PEM }), { ca: CA_PEM, rejectUnauthorized: true });
+});
+
+test("resolveDatabaseSsl accepts a CA pasted on one line with \\n", () => {
+  const oneLine = CA_PEM.replace(/\n/g, "\\n");
+  assert.equal(resolveDatabaseSsl({ DATABASE_SSL_CA: oneLine }).ca, CA_PEM);
+});
+
+test("resolveDatabaseSsl keeps verifying with a CA even if DATABASE_SSL_REJECT_UNAUTHORIZED=0", () => {
+  const ssl = resolveDatabaseSsl({ DATABASE_SSL_CA: CA_PEM, DATABASE_SSL_REJECT_UNAUTHORIZED: "0" });
+  assert.equal(ssl.rejectUnauthorized, true);
+});
+
+test("resolveDatabaseSsl rejects a DATABASE_SSL_CA that is not a PEM certificate", () => {
+  assert.throws(() => resolveDatabaseSsl({ DATABASE_SSL_CA: "bukan-sertifikat" }), (err) => {
+    assert.match(err.message, /DATABASE_SSL_CA/);
+    assert.doesNotMatch(err.message, /bukan-sertifikat/);
+    return true;
+  });
+});
+
+test("resolveDatabaseSsl keeps the URL's ssl-mode and DATABASE_SSL behavior without a CA", () => {
+  assert.equal(resolveDatabaseSsl({}), undefined);
+  assert.deepEqual(resolveDatabaseSsl({}, { rejectUnauthorized: true }), { rejectUnauthorized: true });
+  assert.deepEqual(resolveDatabaseSsl({ DATABASE_SSL: "1" }), { rejectUnauthorized: true });
+  assert.deepEqual(
+    resolveDatabaseSsl({ DATABASE_SSL: "true", DATABASE_SSL_REJECT_UNAUTHORIZED: "0" }),
+    { rejectUnauthorized: false },
+  );
+});
+
+test("resolveDatabaseSsl applies the CA when the URL has ssl-mode=REQUIRED", () => {
+  assert.deepEqual(
+    resolveDatabaseSsl({ DATABASE_SSL_CA: CA_PEM }, { rejectUnauthorized: true }),
+    { ca: CA_PEM, rejectUnauthorized: true },
+  );
+});

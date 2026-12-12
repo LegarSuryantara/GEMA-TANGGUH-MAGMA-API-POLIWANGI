@@ -51,7 +51,9 @@ const schema = Joi.object({
 const VAPID_KEYS = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"];
 
 function loadConfig(env = process.env) {
-  const { value, error } = schema.validate(env, { abortEarly: false });
+  // Render (dan hosting sejenis) memberi port lewat PORT; APP_PORT tetap diutamakan bila diisi.
+  const input = env.APP_PORT === undefined || env.APP_PORT === "" ? { ...env, APP_PORT: env.PORT } : env;
+  const { value, error } = schema.validate(input, { abortEarly: false });
   if (error) {
     // Error baru tanpa error.details / _original (keduanya memuat nilai rahasia).
     const problems = error.details.map((d) => `- ${d.message}`).join("\n");
@@ -128,4 +130,21 @@ function parseDatabaseUrl(databaseUrl) {
   return parsed;
 }
 
-module.exports = { loadConfig, parseDatabaseUrl };
+// Opsi TLS koneksi MySQL. DATABASE_SSL_CA = isi sertifikat CA (PEM) dari database cloud
+// (mis. Aiven: "CA certificate"); dengan CA, sertifikat server selalu diverifikasi.
+// Tanpa CA: ikut ssl-mode di DATABASE_URL (urlSsl) atau DATABASE_SSL=1.
+function resolveDatabaseSsl(env = process.env, urlSsl = undefined) {
+  // Boleh ditempel satu baris dengan "\n" (kolom env satu baris di beberapa hosting).
+  const ca = (env.DATABASE_SSL_CA || "").trim().replace(/\\n/g, "\n");
+  if (ca) {
+    if (!ca.includes("-----BEGIN CERTIFICATE-----")) {
+      throw new Error("DATABASE_SSL_CA harus berisi sertifikat PEM (diawali -----BEGIN CERTIFICATE-----)");
+    }
+    return { ca, rejectUnauthorized: true };
+  }
+  if (urlSsl) return urlSsl;
+  const forceSsl = env.DATABASE_SSL === "1" || env.DATABASE_SSL === "true";
+  return forceSsl ? { rejectUnauthorized: env.DATABASE_SSL_REJECT_UNAUTHORIZED !== "0" } : undefined;
+}
+
+module.exports = { loadConfig, parseDatabaseUrl, resolveDatabaseSsl };

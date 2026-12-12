@@ -2,16 +2,13 @@
 // Koneksi diambil dari DATABASE_URL di .env — lihat .env.example.
 const path = require("node:path");
 require("dotenv").config({ path: path.join(__dirname, ".env"), quiet: true });
-const { parseDatabaseUrl } = require("./api/config/env.config");
+const { parseDatabaseUrl, resolveDatabaseSsl } = require("./api/config/env.config");
 
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL belum diisi di .env (lihat .env.example)");
 }
 const db = parseDatabaseUrl(process.env.DATABASE_URL);
-const forceSsl = process.env.DATABASE_SSL === "1" || process.env.DATABASE_SSL === "true";
-const sslConfig =
-  db.ssl ||
-  (forceSsl ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== "0" } : undefined);
+const sslConfig = resolveDatabaseSsl(process.env, db.ssl);
 
 const base = {
   client: "mysql2",

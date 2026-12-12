@@ -85,6 +85,39 @@ push bawaan browser. "Subscribe" = alamat push dari browser saat warga menekan "
 - Isi pesan menyalin teks resmi (label level, judul MAGMA), menyebut jarak apa adanya, dan diakhiri
   "Sumber: MAGMA Indonesia, PVMBG. Bukan kanal peringatan resmi PVMBG."
 
+## Deploy: Render (backend) + Aiven (MySQL)
+
+**Aiven** (Create service → MySQL, paket Free): dari halaman *Overview* salin **Service URI**
+(`mysql://avnadmin:…@…aivencloud.com:<port>/defaultdb?ssl-mode=REQUIRED`) dan unduh **CA certificate**.
+Tabel dibuat oleh migrasi saat backend start (semua tabel punya primary key, syarat Aiven).
+
+**Render** (Web Service, Root Directory `backend`, runtime Node 22 dari `.node-version`):
+
+| Isian | Nilai |
+|---|---|
+| Build Command | `npm ci` |
+| Start Command | `npm run migrate && npm start` |
+| Health Check Path | `/api/health` |
+
+Environment (isi di Render, jangan di Git):
+
+| Variabel | Isi |
+|---|---|
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | Service URI Aiven |
+| `DATABASE_SSL_CA` | isi file CA Aiven (seluruh teks `-----BEGIN CERTIFICATE-----` … `END`) |
+| `JWT_SECRET` | ≥ 32 karakter acak |
+| `APP_CORS_ORIGINS` | URL frontend, mis. `https://gema-tangguh.onrender.com` |
+| `MAGMA_MODE`, `MAGMA_BASE_URL` | `fixture` untuk demo tanpa kuota, atau `live` + `MAGMA_APP_ID`, `MAGMA_SECRET_KEY`, `APP_DATA_KEY` |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | opsional, untuk notifikasi |
+
+Jangan isi `APP_PORT`: backend memakai `PORT` dari Render. Jangan pakai
+`DATABASE_SSL_REJECT_UNAUTHORIZED=0` bila CA sudah diisi (CA membuat koneksi terverifikasi).
+
+Batas paket gratis Render: layanan tidur setelah ±15 menit tanpa permintaan, jadi pemantau MAGMA dan
+pengirim notifikasi ikut berhenti sampai ada permintaan berikutnya; folder `uploads/` (foto laporan)
+terhapus setiap deploy/restart.
+
 ## Stack
 
 Node.js 22 · Express 5 · MySQL 8 (Knex, tanpa ORM) · JWT · Joi
