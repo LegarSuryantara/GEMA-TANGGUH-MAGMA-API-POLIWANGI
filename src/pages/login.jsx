@@ -28,8 +28,8 @@ export default function Login() {
   };
 
   return (
-    <section className="min-h-[calc(100vh-120px)] flex flex-col items-center justify-center px-4 py-10">
-      <div className="w-full max-w-[440px] bg-white rounded-2xl border border-slate-200/80 shadow-[0_8px_30px_rgba(15,23,42,0.06)] p-6 sm:p-7 space-y-5">
+    <section className="min-h-[calc(100vh-120px)] flex flex-col items-center justify-center px-4 py-8 sm:py-10">
+      <div className="w-full max-w-[440px] bg-white rounded-2xl border border-slate-200/80 shadow-[0_8px_30px_rgba(15,23,42,0.06)] p-5 sm:p-7 space-y-5">
         <div className="grid grid-cols-2 bg-[#f2f4f7] p-1 rounded-xl" role="tablist" aria-label="Mode akses">
           {[["masuk", "Masuk"], ["daftar", "Daftar"]].map(([id, label]) => {
             const on = mode === id;

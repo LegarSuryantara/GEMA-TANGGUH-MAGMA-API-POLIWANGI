@@ -17,9 +17,9 @@ export default function DasborRelawan() {
   const closeTambah = useCallback(() => setTambahOpen(false), []);
 
   return (
-    <section className="max-w-[1320px] mx-auto px-4 sm:px-6 py-5 sm:py-6">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8 flex flex-col gap-4">
+    <section className="max-w-[1320px] mx-auto px-4 sm:px-6 py-4 sm:py-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+        <div className="lg:col-span-8 flex flex-col gap-3.5 sm:gap-4">
           <BoardHeader onAdd={() => setTambahOpen(true)} />
           <KpiLogistics />
           <SosRequestCard />
@@ -28,9 +28,9 @@ export default function DasborRelawan() {
           <TimelineSitrep />
         </div>
 
-        <div className="lg:col-span-4 flex flex-col gap-5">
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-2.5">
-            <div className="relative w-full h-[310px] sm:h-[340px] rounded-xl overflow-hidden border border-slate-200/70">
+        <div className="lg:col-span-4 flex flex-col gap-4 sm:gap-5">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-2 sm:p-2.5">
+            <div className="relative w-full h-[280px] sm:h-[340px] rounded-xl overflow-hidden border border-slate-200/70">
               <RelawanMap shelters={shelters} />
             </div>
           </div>

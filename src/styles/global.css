@@ -139,6 +139,15 @@ button {
   border-radius: 999px;
 }
 
+/* Baris filter peta: bisa digeser tanpa menampilkan scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

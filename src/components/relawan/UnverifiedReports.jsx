@@ -4,8 +4,8 @@ export default function UnverifiedReports({ reports, onVerify }) {
   const pending = reports.filter((report) => !report.verified).length;
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-5 space-y-3">
-      <div className="flex items-center justify-between gap-3">
+    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <h2 className="text-sm font-semibold text-slate-600">
           Laporan Lapangan Baru (Belum Terverifikasi)
         </h2>
@@ -21,9 +21,9 @@ export default function UnverifiedReports({ reports, onVerify }) {
               key={report.id}
               className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-[#b7e9ce] bg-[#eefbf3]"
             >
-              <div className="flex items-center gap-2.5 text-sm font-medium text-[#0f7d52]">
-                <span>✓</span>
-                <span>
+              <div className="flex items-center gap-2.5 text-sm font-medium text-[#0f7d52] min-w-0">
+                <span className="shrink-0">✓</span>
+                <span className="truncate">
                   {report.type} - {report.location}
                 </span>
               </div>

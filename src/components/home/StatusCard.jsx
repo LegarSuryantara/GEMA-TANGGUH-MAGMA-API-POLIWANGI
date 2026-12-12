@@ -7,12 +7,12 @@ export default function StatusCard({ hazard }) {
 
   return (
     <div className="rounded-2xl bg-[#fffaf2] border border-[#f5d5a8] shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-3.5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="space-y-0.5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-0.5 min-w-0">
           <p className="text-[11px] font-semibold tracking-wider uppercase text-slate-500">
             STATUS RESMI PVMBG
           </p>
-          <h1 className="text-[20px] font-bold text-[#17212f] leading-tight">
+          <h1 className="text-lg sm:text-[20px] font-bold text-[#17212f] leading-tight">
             {hazard.title}
           </h1>
         </div>
@@ -34,7 +34,7 @@ export default function StatusCard({ hazard }) {
           <span>{hazard.vonaTitle}</span>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 pt-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-0.5">
           <div className="space-y-1">
             <div className="text-[11px] text-slate-600">Color code</div>
             <span
@@ -49,7 +49,7 @@ export default function StatusCard({ hazard }) {
               {hazard.m2Val}
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1 col-span-2 sm:col-span-1">
             <div className="text-[11px] text-slate-600">{hazard.m3Label}</div>
             <div className="text-[12.5px] font-bold text-[#17212f] flex items-center gap-1">
               <WindIcon size={14} className="text-slate-600 shrink-0" />

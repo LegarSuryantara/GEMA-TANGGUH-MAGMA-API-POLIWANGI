@@ -68,7 +68,7 @@ export default function SosRequestCard() {
         <button
           type="button"
           onClick={verifySos}
-          className="px-4 py-2.5 rounded-lg bg-[#169b65] hover:bg-[#118355] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0"
+          className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-[#169b65] hover:bg-[#118355] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0"
         >
           Verifikasi &amp; Kirim Armada
         </button>
@@ -77,7 +77,7 @@ export default function SosRequestCard() {
         <button
           type="button"
           onClick={markSosPicked}
-          className="px-4 py-2.5 rounded-lg bg-[#169b65] hover:bg-[#118355] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0"
+          className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-[#169b65] hover:bg-[#118355] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0"
         >
           Tandai Terjemput
         </button>

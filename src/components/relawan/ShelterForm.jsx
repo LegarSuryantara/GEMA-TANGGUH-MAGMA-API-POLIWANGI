@@ -31,7 +31,7 @@ export default function ShelterForm({ onSave }) {
   };
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.04)] p-5 space-y-4">
+    <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_4px_rgba(15,23,42,0.04)] p-4 sm:p-5 space-y-4">
       <h2 className="text-[17px] font-bold text-[#17212f]">
         Kelola Aset Evakuasi
       </h2>
