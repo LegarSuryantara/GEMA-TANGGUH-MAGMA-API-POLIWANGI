@@ -14,9 +14,19 @@ import TambahModal from "../components/relawan/TambahModal.jsx";
 import { UserIcon, WarningIcon } from "../components/icons/Icons.jsx";
 
 export default function DasborRelawan() {
-  const { user, shelters, pendingVolunteers, approveVolunteer } = useApp();
+  const { user, authLoading, shelters, pendingVolunteers, approveVolunteer } = useApp();
   const [tambahOpen, setTambahOpen] = useState(false);
   const closeTambah = useCallback(() => setTambahOpen(false), []);
+
+  if (!USE_MOCK && authLoading && !user) {
+    return (
+      <section className="max-w-[540px] mx-auto px-4 py-14">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 text-center text-sm text-slate-600">
+          Memulihkan sesi relawan...
+        </div>
+      </section>
+    );
+  }
 
   // Proteksi fungsi administrasi & data pribadi kelompok rentan (Ketentuan Teknis Bab 7.1 & UU PDP).
   if (!USE_MOCK && !user) {

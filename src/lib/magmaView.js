@@ -25,7 +25,11 @@ export function formatIndoDateTime(isoOrText) {
   });
 }
 
-export function buildHazardCardModel(hazardsPayload, categoryId, { selectedVolcanoCode, forceStale = false } = {}) {
+export function buildHazardCardModel(
+  hazardsPayload,
+  categoryId,
+  { selectedVolcanoCode, selectedEventId = null, forceStale = false } = {}
+) {
   if (!hazardsPayload?.categories) return null;
   const source = hazardsPayload.source || "MAGMA Indonesia, PVMBG";
   const disclaimer = hazardsPayload.disclaimer || "Bukan merupakan kanal peringatan resmi PVMBG.";
@@ -76,7 +80,9 @@ export function buildHazardCardModel(hazardsPayload, categoryId, { selectedVolca
       id: "gunung",
       title: chosen.name,
       level: chosen.levelLabel || (chosen.level ? `Level ${chosen.level}` : "Status Resmi MAGMA"),
+      levelNum: Number.isInteger(Number(chosen.level)) ? Number(chosen.level) : null,
       levelClass: LEVEL_STYLES[chosen.level] || LEVEL_STYLES[2],
+      recommendation: chosen.report?.recommendation || null,
       subtitle:
         chosen.report?.recommendation ||
         `Status resmi ${chosen.levelLabel || "-"} tercatat sejak ${chosen.levelSince || "-"}. Ikuti arahan resmi PVMBG dan BPBD setempat.`,
@@ -118,7 +124,8 @@ export function buildHazardCardModel(hazardsPayload, categoryId, { selectedVolca
   }
 
   if (categoryId === "gempa") {
-    const latest = cat.items?.[0];
+    const items = Array.isArray(cat.items) ? cat.items : [];
+    const latest = items.find((item) => item.id === selectedEventId) || items[0];
     if (!latest) {
       return {
         id: "gempa",
@@ -177,7 +184,8 @@ export function buildHazardCardModel(hazardsPayload, categoryId, { selectedVolca
   }
 
   if (categoryId === "tsunami") {
-    const latest = cat.items?.[0];
+    const items = Array.isArray(cat.items) ? cat.items : [];
+    const latest = items.find((item) => item.id === selectedEventId) || items[0];
     if (!latest) {
       return {
         id: "tsunami",
@@ -234,7 +242,8 @@ export function buildHazardCardModel(hazardsPayload, categoryId, { selectedVolca
   }
 
   // longsor (Gerakan Tanah)
-  const latest = cat.items?.[0];
+  const items = Array.isArray(cat.items) ? cat.items : [];
+  const latest = items.find((item) => item.id === selectedEventId) || items[0];
   if (!latest) {
     return {
       id: "longsor",

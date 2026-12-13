@@ -92,14 +92,19 @@ export function drawVolcanoMarkers(
 }
 
 // Merender seluruh titik kejadian non-gunung (Gempa Bumi, Tsunami, atau Gerakan Tanah).
-export function drawHazardEventMarkers(group, kind, items = []) {
+export function drawHazardEventMarkers(
+  group,
+  kind,
+  items = [],
+  { selectedId = null, onSelectEvent } = {}
+) {
   if (!Array.isArray(items) || items.length === 0) return;
   items.forEach((item, index) => {
     const lat = Number(item?.latitude);
     const lng = Number(item?.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
-    const active = index === 0;
+    const active = selectedId ? item.id === selectedId : index === 0;
     const size = active ? 36 : 28;
     const anchor = size / 2;
 
@@ -111,7 +116,7 @@ export function drawHazardEventMarkers(group, kind, items = []) {
           ? `M ${escapeHtml(item.magnitude)}${item.depthKm ? ` • Kedalaman ${escapeHtml(item.depthKm)} km` : ""}`
           : "";
 
-    L.marker([lat, lng], {
+    const marker = L.marker([lat, lng], {
       zIndexOffset: active ? 650 : 200,
       icon: L.divIcon({
         html: hazardEventIconHtml(kind, active),
@@ -119,11 +124,15 @@ export function drawHazardEventMarkers(group, kind, items = []) {
         iconSize: [size, size],
         iconAnchor: [anchor, anchor],
       }),
-    })
-      .bindPopup(
-        `<strong>${title}</strong>${extra ? `<br/><span>${extra}</span>` : ""}<br/><small>Sumber: MAGMA Indonesia, PVMBG</small>`
-      )
-      .addTo(group);
+    }).bindPopup(
+      `<strong>${title}</strong>${extra ? `<br/><span>${extra}</span>` : ""}<br/><small>Sumber: MAGMA Indonesia, PVMBG</small>`
+    );
+
+    if (typeof onSelectEvent === "function" && item.id) {
+      marker.on("click", () => onSelectEvent(item.id));
+    }
+
+    marker.addTo(group);
   });
 }
 
@@ -201,8 +210,10 @@ export function renderWargaLayers(
     hazardItems = [],
     raungStatus = null,
     selectedVolcano = null,
+    selectedEventId = null,
     latestEruption = null,
     onSelectVolcano,
+    onSelectEvent,
   } = {}
 ) {
   group.clearLayers();
@@ -271,7 +282,10 @@ export function renderWargaLayers(
       });
     }
   } else {
-    drawHazardEventMarkers(group, hazardKind, hazardItems);
+    drawHazardEventMarkers(group, hazardKind, hazardItems, {
+      selectedId: selectedEventId,
+      onSelectEvent,
+    });
   }
 
   // Laporan hambatan warga terverifikasi (layer komunitas terpisah).

@@ -206,6 +206,7 @@ async function getDashboardSummary(db) {
 module.exports = {
   protectText,
   revealText,
+  parseTags,
   listResidents,
   findResidentById,
   createResident,

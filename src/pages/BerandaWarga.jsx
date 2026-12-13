@@ -23,11 +23,14 @@ export default function BerandaWarga() {
     hazardsPayload,
     hazardsLoading,
     hazardsError,
+    volcanoes,
+    raungStatus,
     mapLayers,
     toggleMapLayer,
     showToast,
   } = useApp();
   const [selectedVolcanoCode, setSelectedVolcanoCode] = useState("");
+  const [selectedEventIds, setSelectedEventIds] = useState({});
   const [laporOpen, setLaporOpen] = useState(false);
   const mapRef = useRef(null);
   const closeLapor = useCallback(() => setLaporOpen(false), []);
@@ -39,12 +42,38 @@ export default function BerandaWarga() {
   };
 
   const hazardKey = hazard === "hoaks" ? "gunung" : hazard;
+  const activeEventId = hazardKey !== "gunung" ? selectedEventIds[hazardKey] || null : null;
+  const handleSelectEvent = useCallback(
+    (eventId) => {
+      if (hazardKey === "gunung") return;
+      setSelectedEventIds((prev) => ({ ...prev, [hazardKey]: eventId }));
+    },
+    [hazardKey]
+  );
+
   const liveHazard = !USE_MOCK
     ? buildHazardCardModel(hazardsPayload, hazardKey, {
         selectedVolcanoCode,
+        selectedEventId: activeEventId,
         forceStale: offline,
       })
     : null;
+
+  const activeCategoryItems =
+    hazardsPayload?.categories?.find((c) => c.id === hazardKey)?.items || [];
+  const activeVolcano =
+    (selectedVolcanoCode
+      ? volcanoes.find((v) => v.code === selectedVolcanoCode)
+      : null) ||
+    raungStatus ||
+    volcanoes[0] ||
+    null;
+  const selectedEvent =
+    hazardKey !== "gunung"
+      ? activeCategoryItems.find((item) => item.id === activeEventId) ||
+        activeCategoryItems[0] ||
+        null
+      : null;
 
   const handleOpenLapor = () => {
     if (!USE_MOCK && !user) {
@@ -68,6 +97,8 @@ export default function BerandaWarga() {
             onOpenLapor={handleOpenLapor}
             hazardKind={hazard}
             onSelectVolcano={setSelectedVolcanoCode}
+            selectedEventId={activeEventId}
+            onSelectEvent={handleSelectEvent}
             selectedVolcano={
               hazard !== "hoaks" &&
               liveHazard &&
@@ -75,7 +106,7 @@ export default function BerandaWarga() {
               Number.isFinite(liveHazard.longitude)
                 ? {
                     kind: hazardKey,
-                    code: liveHazard.selectedCode || liveHazard.id,
+                    code: liveHazard.selectedCode || selectedEvent?.id || liveHazard.id,
                     name: liveHazard.title,
                     levelLabel: liveHazard.level,
                     latitude: liveHazard.latitude,
@@ -104,7 +135,13 @@ export default function BerandaWarga() {
             />
           )}
 
-          <ProtocolCard />
+          <ProtocolCard
+            hazardKind={hazardKey}
+            activeVolcano={activeVolcano}
+            hazardModel={USE_MOCK ? HAZARD_DATA[hazardKey] : liveHazard}
+            selectedEvent={selectedEvent}
+            loading={!USE_MOCK && hazardsLoading && !liveHazard}
+          />
           <LocationCard onFocusRoute={focusRoute} />
           <SosCard />
         </div>

@@ -15,6 +15,7 @@ export default function Header({ view = "beranda", active, onToggleAuth }) {
     offline,
     toggleOffline,
     sos,
+    sosPendingCount,
     offlineQueueCount,
     syncingQueue,
     syncOfflineQueue,
@@ -22,7 +23,8 @@ export default function Header({ view = "beranda", active, onToggleAuth }) {
   const isAuth = view === "auth" || active === "login";
   const currentTab = active || VIEW_ACTIVE[view];
   const authHref = isAuth ? "#/" : "#/masuk";
-  const sosBaru = sos?.status === "menunggu";
+  const pendingCount = sosPendingCount ?? (sos?.status === "menunggu" ? 1 : 0);
+  const sosBaru = pendingCount > 0;
 
   // Tombol auth memakai router bila handler tersedia; href tetap ada untuk aksesibilitas.
   const handleAuthClick = (event) => {
@@ -84,7 +86,7 @@ export default function Header({ view = "beranda", active, onToggleAuth }) {
               aria-current={currentTab === item.id ? "page" : undefined}
               aria-label={
                 item.id === "relawan" && sosBaru
-                  ? `${item.label} — 1 SOS baru`
+                  ? `${item.label} — ${pendingCount} SOS baru`
                   : undefined
               }
               className={`nav-tab h-full px-1.5 sm:px-3 text-[13px] sm:text-sm md:text-[15px] flex items-center whitespace-nowrap transition-colors ${
@@ -103,7 +105,7 @@ export default function Header({ view = "beranda", active, onToggleAuth }) {
                     aria-hidden="true"
                   />
                   <span className="hidden lg:inline-block ml-1.5 px-1.5 py-0.5 rounded-full bg-[#dc2626] text-white text-[11px] font-bold">
-                    1 SOS baru
+                    {pendingCount} SOS baru
                   </span>
                 </>
               )}

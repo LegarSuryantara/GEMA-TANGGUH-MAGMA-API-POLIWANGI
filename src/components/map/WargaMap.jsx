@@ -13,7 +13,9 @@ const WargaMap = forwardRef(function WargaMap(
     reports,
     hazardKind = "gunung",
     selectedVolcano = null,
+    selectedEventId = null,
     onSelectVolcano,
+    onSelectEvent,
   },
   ref
 ) {
@@ -77,8 +79,10 @@ const WargaMap = forwardRef(function WargaMap(
       hazardItems: activeCategoryItems,
       raungStatus,
       selectedVolcano,
+      selectedEventId,
       latestEruption,
       onSelectVolcano,
+      onSelectEvent,
     });
   }, [
     hazardKind,
@@ -89,8 +93,10 @@ const WargaMap = forwardRef(function WargaMap(
     activeCategoryItems,
     raungStatus,
     selectedVolcano,
+    selectedEventId,
     latestEruption,
     onSelectVolcano,
+    onSelectEvent,
   ]);
 
   useEffect(() => {

@@ -14,13 +14,16 @@ import {
   INITIAL_TIMELINE,
 } from "../data/initialData.js";
 import { buildSitrep } from "../lib/sitrep.js";
+import { parseSosHeadcount } from "../lib/sosUtils.js";
 import { VILLAGE_CENTER } from "../data/relawan.js";
 import {
   USE_MOCK,
   apiRequest,
   getAuthToken,
+  getStoredUser,
   resolveApiUrl,
   setAuthToken,
+  setStoredUser,
   urlBase64ToUint8Array,
 } from "../lib/api.js";
 import {
@@ -49,6 +52,44 @@ const parseCoord = (coord) => {
   return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
 };
 
+const SOS_PROFILE_KEY = "gema_sos_profile_v1";
+const SOS_TOKEN_KEY = "gema_sos_token_v1";
+const EMPTY_SOS_PROFILE = Object.freeze({ name: "", address: "", peopleCount: "", tags: [] });
+
+function loadStoredSosProfile() {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(SOS_PROFILE_KEY) : null;
+    if (!raw) return { ...EMPTY_SOS_PROFILE };
+    const parsed = JSON.parse(raw);
+    return {
+      name: String(parsed?.name || ""),
+      address: String(parsed?.address || ""),
+      peopleCount: String(parsed?.peopleCount || ""),
+      tags: Array.isArray(parsed?.tags) ? parsed.tags : [],
+    };
+  } catch {
+    return { ...EMPTY_SOS_PROFILE };
+  }
+}
+
+function loadStoredSosToken() {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(SOS_TOKEN_KEY) || "" : "";
+  } catch {
+    return "";
+  }
+}
+
+function saveStoredSosToken(token) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (token) localStorage.setItem(SOS_TOKEN_KEY, token);
+    else localStorage.removeItem(SOS_TOKEN_KEY);
+  } catch {
+    // Abaikan bila storage privat diblokir.
+  }
+}
+
 const nowWib = () =>
   `${new Date().toLocaleTimeString("id-ID", {
     hour: "2-digit",
@@ -71,7 +112,8 @@ async function detectBrowserLocation() {
 
 export function AppProvider({ children }) {
   // ---------- sesi ----------
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => getStoredUser());
+  const [authLoading, setAuthLoading] = useState(() => !USE_MOCK && Boolean(getAuthToken()));
 
   // ---------- jaringan ----------
   const [simulatedOffline, setSimulatedOffline] = useState(false);
@@ -94,8 +136,10 @@ export function AppProvider({ children }) {
   const [residents, setResidents] = useState(USE_MOCK ? INITIAL_RESIDENTS : []);
   const [reports, setReports] = useState(USE_MOCK ? INITIAL_REPORTS : []);
   const [timeline, setTimeline] = useState(USE_MOCK ? INITIAL_TIMELINE : []);
-  // SOS keluarga: simulasi prototipe di sisi klien (belum ada endpoint backend).
+  // SOS keluarga 1-klik + detail opsional (tersimpan di MySQL & profil lokal).
   const [sos, setSos] = useState({ status: "idle" });
+  const [sosList, setSosList] = useState([]);
+  const [sosProfile, setSosProfile] = useState(loadStoredSosProfile);
   const [dashboardSummary, setDashboardSummary] = useState(null);
   const [pendingVolunteers, setPendingVolunteers] = useState([]);
   const [logistics, setLogistics] = useState([]);
@@ -158,6 +202,46 @@ export function AppProvider({ children }) {
     if (!USE_MOCK) refreshQueueCount();
   }, [refreshQueueCount]);
 
+  // Pulihkan sesi akun saat halaman di-refresh via GET /api/auth/me.
+  useEffect(() => {
+    if (USE_MOCK) {
+      setAuthLoading(false);
+      return undefined;
+    }
+    const token = getAuthToken();
+    if (!token) {
+      setUser(null);
+      setStoredUser(null);
+      setAuthLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    apiRequest("/api/auth/me", { token })
+      .then((data) => {
+        if (!active) return;
+        if (data?.user) {
+          setUser(data.user);
+          setStoredUser(data.user);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err?.status === 401) {
+          setAuthToken(null);
+          setStoredUser(null);
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // ---------- ambil data backend ----------
   // Data publik: hazards (cache MAGMA di backend) dan posko.
   const fetchPublicData = useCallback(async () => {
@@ -173,10 +257,14 @@ export function AppProvider({ children }) {
     }
 
     try {
-      const [hazRes, shelRes, logRes] = await Promise.allSettled([
+      const sosToken = loadStoredSosToken();
+      const [hazRes, shelRes, logRes, sosMineRes] = await Promise.allSettled([
         apiRequest("/api/magma/hazards"),
         apiRequest("/api/shelters"),
         apiRequest("/api/logistics"),
+        sosToken
+          ? apiRequest("/api/sos/mine", { headers: { "x-sos-token": sosToken } })
+          : Promise.resolve(null),
       ]);
 
       if (hazRes.status === "fulfilled") {
@@ -194,6 +282,11 @@ export function AppProvider({ children }) {
       }
       if (logRes.status === "fulfilled" && Array.isArray(logRes.value?.items)) {
         setLogistics(logRes.value.items);
+      }
+      if (sosMineRes.status === "fulfilled" && sosMineRes.value?.sos) {
+        setSos(sosMineRes.value.sos);
+      } else if (sosMineRes.status === "rejected" && sosMineRes.reason?.status === 404) {
+        saveStoredSosToken("");
       }
     } finally {
       setHazardsLoading(false);
@@ -225,13 +318,15 @@ export function AppProvider({ children }) {
       setResidents([]);
       setDashboardSummary(null);
       setPendingVolunteers([]);
+      setSosList([]);
       return;
     }
 
-    const [resList, sumRes, pendRes] = await Promise.allSettled([
+    const [resList, sumRes, pendRes, sosRes] = await Promise.allSettled([
       apiRequest("/api/residents"),
       apiRequest("/api/dasbor/summary"),
       apiRequest("/api/auth/volunteers/pending"),
+      apiRequest("/api/sos"),
     ]);
 
     if (resList.status === "fulfilled" && Array.isArray(resList.value?.items)) {
@@ -240,6 +335,9 @@ export function AppProvider({ children }) {
     if (sumRes.status === "fulfilled") setDashboardSummary(sumRes.value);
     if (pendRes.status === "fulfilled" && Array.isArray(pendRes.value?.items)) {
       setPendingVolunteers(pendRes.value.items);
+    }
+    if (sosRes.status === "fulfilled" && Array.isArray(sosRes.value?.items)) {
+      setSosList(sosRes.value.items);
     }
     setLastSyncedAt(new Date().toISOString());
   }, [offline, user]);
@@ -349,6 +447,7 @@ export function AppProvider({ children }) {
     async ({ email, password, role }) => {
       if (USE_MOCK) {
         const mockUser = { id: 1, name: email.split("@")[0], email, role, isVerified: true };
+        setStoredUser(mockUser);
         setUser(mockUser);
         showToast(`Berhasil masuk sebagai ${role}`);
         return mockUser;
@@ -358,6 +457,7 @@ export function AppProvider({ children }) {
         body: { email, password, role },
       });
       setAuthToken(data.token);
+      setStoredUser(data.user);
       setUser(data.user);
       showToast(
         data.user.role === "relawan" && !data.user.isVerified
@@ -373,6 +473,7 @@ export function AppProvider({ children }) {
     async ({ name, email, password, role, phone, region }) => {
       if (USE_MOCK) {
         const mockUser = { id: Date.now(), name, email, role, isVerified: role === "warga" };
+        setStoredUser(mockUser);
         setUser(mockUser);
         showToast("Akun berhasil dibuat");
         return mockUser;
@@ -382,6 +483,7 @@ export function AppProvider({ children }) {
         body: { name, email, password, role, phone, region },
       });
       setAuthToken(data.token);
+      setStoredUser(data.user);
       setUser(data.user);
       showToast(
         data.user.role === "relawan" && !data.user.isVerified
@@ -395,6 +497,7 @@ export function AppProvider({ children }) {
 
   const logoutUser = useCallback(() => {
     setAuthToken(null);
+    setStoredUser(null);
     setUser(null);
     setResidents(USE_MOCK ? INITIAL_RESIDENTS : []);
     setDashboardSummary(null);
@@ -496,32 +599,185 @@ export function AppProvider({ children }) {
     }
   };
 
-  // SOS keluarga (simulasi prototipe; tidak dikirim ke server).
-  const sendSos = () => {
-    if (isSosAktif) return;
-    setSos({ status: "menunggu" });
-    pushTimeline("SOS keluarga dikirim dari Dusun Krajan RT 02 / RW 01", "red");
-    showToast("SOS terkirim, menunggu verifikasi relawan");
+  // SOS keluarga 1-klik instan + detail opsional (pra-bencana / pasca-kirim).
+  const saveSosProfile = (nextProfile) => {
+    const clean = {
+      name: String(nextProfile?.name || "").trim(),
+      address: String(nextProfile?.address || "").trim(),
+      peopleCount: String(nextProfile?.peopleCount || "").trim(),
+      tags: Array.isArray(nextProfile?.tags) ? nextProfile.tags : [],
+    };
+    setSosProfile(clean);
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(SOS_PROFILE_KEY, JSON.stringify(clean));
+      }
+    } catch {
+      // Abaikan jika storage diblokir.
+    }
+    showToast("Profil keluarga pra-bencana tersimpan untuk SOS 1-klik");
+    return clean;
   };
-  const cancelSos = () => {
+
+  const sendSos = async (override = {}) => {
+    if (isSosAktif) return false;
+    const coords = await detectBrowserLocation();
+    const payload = {
+      lat: coords.lat,
+      lng: coords.lng,
+      name: (override.name ?? sosProfile.name ?? user?.name ?? "").trim() || undefined,
+      address: (override.address ?? sosProfile.address ?? "").trim() || undefined,
+      peopleCount: (override.peopleCount ?? sosProfile.peopleCount ?? "").trim() || undefined,
+      tags: Array.isArray(override.tags) ? override.tags : sosProfile.tags || [],
+    };
+
+    if (USE_MOCK || offline) {
+      const localItem = {
+        id: Date.now(),
+        name: payload.name || user?.name || "Warga Darurat",
+        address: payload.address || "",
+        lat: payload.lat,
+        lng: payload.lng,
+        tags: payload.tags,
+        peopleCount: payload.peopleCount || "",
+        status: "menunggu",
+      };
+      setSos(localItem);
+      pushTimeline(
+        `SOS darurat dikirim dari ${localItem.address || `${localItem.lat.toFixed(4)}, ${localItem.lng.toFixed(4)}`}`,
+        "red"
+      );
+      showToast(
+        offline
+          ? "Sinyal darurat dicatat lokal (jaringan luring)"
+          : "SOS terkirim 1-klik, menunggu verifikasi relawan"
+      );
+      return true;
+    }
+
+    try {
+      const data = await apiRequest("/api/sos", { method: "POST", body: payload });
+      const created = data.sos;
+      if (created?.clientToken) saveStoredSosToken(created.clientToken);
+      setSos(created);
+      pushTimeline(
+        `SOS darurat dikirim (${created.address || `${Number(created.lat).toFixed(4)}, ${Number(created.lng).toFixed(4)}`})`,
+        "red"
+      );
+      showToast(data.message || "SOS terkirim ke Relawan Desa");
+      if (user?.role === "relawan" && user?.isVerified) fetchRelawanData();
+      return true;
+    } catch (err) {
+      showToast(err.message || "Gagal mengirim sinyal SOS");
+      return false;
+    }
+  };
+
+  const updateSosDetails = async ({ name, address, peopleCount, tags }) => {
+    if (!isSosAktif) return false;
+    if (USE_MOCK || offline || !sos?.clientToken) {
+      setSos((prev) => ({
+        ...prev,
+        ...(name !== undefined ? { name: name.trim() || prev.name } : {}),
+        ...(address !== undefined ? { address: address.trim() } : {}),
+        ...(peopleCount !== undefined ? { peopleCount: peopleCount.trim() } : {}),
+        ...(tags !== undefined ? { tags } : {}),
+      }));
+      showToast("Detail kondisi SOS diperbarui");
+      return true;
+    }
+
+    try {
+      const data = await apiRequest("/api/sos/mine", {
+        method: "PATCH",
+        body: {
+          clientToken: sos.clientToken,
+          action: "update",
+          name,
+          address,
+          peopleCount,
+          tags,
+        },
+      });
+      setSos(data.sos);
+      showToast("Detail kondisi dikirim ke Relawan Desa");
+      if (user?.role === "relawan" && user?.isVerified) fetchRelawanData();
+      return true;
+    } catch (err) {
+      showToast(err.message || "Gagal memperbarui detail SOS");
+      return false;
+    }
+  };
+
+  const cancelSos = async () => {
     if (!isSosAktif) return;
-    setSos({ status: "dibatalkan" });
-    pushTimeline("Permintaan SOS dibatalkan oleh keluarga", "slate");
-    showToast("Permintaan SOS dibatalkan");
+    if (USE_MOCK || offline || !sos?.clientToken) {
+      setSos((prev) => ({ ...prev, status: "dibatalkan" }));
+      pushTimeline("Permintaan SOS dibatalkan oleh keluarga", "slate");
+      showToast("Permintaan SOS dibatalkan");
+      return;
+    }
+    try {
+      const data = await apiRequest("/api/sos/mine", {
+        method: "PATCH",
+        body: { clientToken: sos.clientToken, action: "cancel" },
+      });
+      setSos(data.sos);
+      saveStoredSosToken("");
+      pushTimeline("Permintaan SOS dibatalkan oleh keluarga", "slate");
+      showToast("Permintaan SOS dibatalkan");
+      if (user?.role === "relawan" && user?.isVerified) fetchRelawanData();
+    } catch (err) {
+      showToast(err.message || "Gagal membatalkan SOS");
+    }
   };
-  const verifySos = () => {
-    if (sos.status !== "menunggu") return;
-    setSos({ status: "terverifikasi" });
-    pushTimeline("SOS Dusun Krajan diverifikasi relawan, Armada #2 dikirim", "amber");
-    showToast("Permintaan diverifikasi, armada menuju lokasi");
+
+  const resetSos = () => {
+    saveStoredSosToken("");
+    setSos({ status: "idle" });
   };
-  const markSosPicked = () => {
-    if (sos.status !== "terverifikasi") return;
-    setSos({ status: "terjemput" });
-    if (USE_MOCK) bumpBalai(1);
-    pushTimeline("Keluarga Dusun Krajan dijemput dan dibawa ke Balai Desa", "green");
-    showToast("Keluarga telah dijemput ke Balai Desa");
+
+  const transitionSosStatus = async (sosId, nextStatus) => {
+    const targetId = sosId || sos?.id;
+    if (USE_MOCK || !targetId) {
+      setSos((prev) => ({ ...prev, status: nextStatus }));
+      if (nextStatus === "terjemput" && USE_MOCK) bumpBalai(1);
+      pushTimeline(
+        nextStatus === "terverifikasi"
+          ? "SOS keluarga diverifikasi relawan, armada dikirim"
+          : "Keluarga SOS telah dijemput ke posko",
+        nextStatus === "terverifikasi" ? "amber" : "green"
+      );
+      showToast(
+        nextStatus === "terverifikasi"
+          ? "Permintaan diverifikasi, armada menuju lokasi"
+          : "Keluarga telah dijemput ke posko aman"
+      );
+      return;
+    }
+
+    try {
+      const data = await apiRequest(`/api/sos/${targetId}/status`, {
+        method: "PATCH",
+        body: { status: nextStatus },
+      });
+      setSosList((list) => list.map((item) => (item.id === targetId ? data.sos : item)));
+      if (sos?.id === targetId) setSos((prev) => ({ ...prev, status: data.sos.status }));
+      pushTimeline(
+        nextStatus === "terverifikasi"
+          ? `SOS #${targetId} (${data.sos.name}) diverifikasi, armada menuju lokasi`
+          : `SOS #${targetId} (${data.sos.name}) selesai dijemput`,
+        nextStatus === "terverifikasi" ? "amber" : "green"
+      );
+      showToast(data.message);
+      await fetchRelawanData();
+    } catch (err) {
+      showToast(err.message || "Gagal memperbarui status SOS");
+    }
   };
+
+  const verifySos = (sosId) => transitionSosStatus(sosId, "terverifikasi");
+  const markSosPicked = (sosId) => transitionSosStatus(sosId, "terjemput");
 
   // Laporan lapangan: online → API; luring / jaringan putus → antrean Dexie.
   const addReport = async ({ type, coord, location, description, photoFile }) => {
@@ -798,6 +1054,24 @@ export function AppProvider({ children }) {
   };
 
   // ---------- turunan ----------
+  const { sosActivePeople, sosPendingCount } = useMemo(() => {
+    const isActive = (s) => s?.status === "menunggu" || s?.status === "terverifikasi";
+    if (!USE_MOCK && user?.role === "relawan" && user?.isVerified) {
+      const activeItems = sosList.filter(isActive);
+      return {
+        sosActivePeople: activeItems.reduce(
+          (sum, item) => sum + parseSosHeadcount(item.peopleCount),
+          0
+        ),
+        sosPendingCount: sosList.filter((s) => s.status === "menunggu").length,
+      };
+    }
+    return {
+      sosActivePeople: isSosAktif ? parseSosHeadcount(sos?.peopleCount) : 0,
+      sosPendingCount: sos?.status === "menunggu" ? 1 : 0,
+    };
+  }, [user, sosList, sos, isSosAktif]);
+
   const kpi = useMemo(() => {
     const redPending = residents.filter(
       (r) =>
@@ -810,10 +1084,11 @@ export function AppProvider({ children }) {
       .reduce((sum, item) => sum + (Number(item.available) || 0), 0);
     const armadaCount = logistics.some((item) => item.isFleet) ? fleetSum : 6;
     if (!USE_MOCK) {
-      // Mode API: angka dari database desa (GET /api/dasbor/summary + daftar warga rentan + logistik).
+      // Mode API: angka dari database desa (GET /api/dasbor/summary + warga rentan + SOS aktif + logistik).
+      const baseResidents = dashboardSummary?.totalResidents ?? residents.length;
       return {
-        rentan: dashboardSummary?.totalResidents ?? residents.length,
-        merah: redPending + (isSosAktif ? 1 : 0),
+        rentan: baseResidents + sosActivePeople,
+        merah: redPending + sosActivePeople,
         posko:
           dashboardSummary?.totalShelterOccupied ??
           shelters.reduce((sum, s) => sum + (Number(s.occupied) || 0), 0),
@@ -823,13 +1098,13 @@ export function AppProvider({ children }) {
     }
     const evacuated = residents.filter((r) => r.status === "done").length;
     return {
-      rentan: 139 + residents.length,
-      merah: 27 + redPending + (isSosAktif ? 1 : 0),
+      rentan: 139 + residents.length + sosActivePeople,
+      merah: 27 + redPending + sosActivePeople,
       posko: 820 + evacuated,
       poskoCapacity: totalCapacity || 1000,
       armada: armadaCount,
     };
-  }, [residents, shelters, logistics, dashboardSummary, isSosAktif]);
+  }, [residents, shelters, logistics, dashboardSummary, sosActivePeople]);
 
   const { volcanoes, raungStatus, latestEruption } = useMemo(() => {
     const gun = hazardsPayload?.categories?.find((c) => c.id === "gunung");
@@ -862,16 +1137,16 @@ export function AppProvider({ children }) {
 
   const value = {
     // state
-    user, offline, notifEnabled, notifZoneLabel, hazard, mapLayers,
+    user, authLoading, offline, notifEnabled, notifZoneLabel, hazard, mapLayers,
     hazardsPayload, hazardsLoading, hazardsError, volcanoes, raungStatus, latestEruption,
-    shelters, residents, reports, timeline, sos, isSosAktif,
+    shelters, residents, reports, timeline, sos, sosList, sosProfile, sosPendingCount, isSosAktif,
     dashboardSummary, pendingVolunteers, logistics, lastSyncedAt, offlineQueueCount, syncingQueue,
     toast, kpi, sitrep,
     // actions
     loginUser, registerUser, logoutUser,
     setHazard, toggleOffline, toggleNotification, toggleMapLayer,
     refreshHazards: fetchPublicData, refreshDashboard, syncOfflineQueue,
-    sendSos, cancelSos, verifySos, markSosPicked,
+    saveSosProfile, sendSos, updateSosDetails, cancelSos, resetSos, verifySos, markSosPicked,
     addReport, advanceResident, addResident, verifyReport, addShelter, approveVolunteer, saveLogisticsItem,
     showToast, dismissToast, copySitrep,
   };

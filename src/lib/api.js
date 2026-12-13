@@ -1,6 +1,7 @@
 // Klien HTTP ke backend internal GEMA-TANGGUH.
 // Sesuai Ketentuan Teknis Bab 2.6: frontend TIDAK PERNAH memanggil server MAGMA secara langsung
-// dan tidak menyimpan kredensial/token MAGMA. Token JWT sesi pengguna hanya disimpan di memori JS.
+// dan tidak menyimpan kredensial/token MAGMA. Sesi JWT akun GEMA-TANGGUH disimpan di storage lokal
+// agar tetap login saat halaman di-refresh, lalu diverifikasi ulang lewat GET /api/auth/me.
 
 const RAW_BASE = String(
   (import.meta.env ? import.meta.env.VITE_API_BASE_URL : undefined) ?? "http://localhost:8084"
@@ -10,14 +11,54 @@ export const USE_MOCK =
   String((import.meta.env ? import.meta.env.VITE_USE_MOCK : undefined) ?? "false").toLowerCase() ===
   "true";
 
-let authToken = null;
+const AUTH_TOKEN_KEY = "gema_auth_token_v1";
+const AUTH_USER_KEY = "gema_auth_user_v1";
+
+function readStorage(key) {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    // Abaikan jika storage diblokir mode privat.
+  }
+}
+
+let authToken = readStorage(AUTH_TOKEN_KEY) || null;
 
 export function setAuthToken(token) {
   authToken = token || null;
+  writeStorage(AUTH_TOKEN_KEY, authToken);
+  if (!authToken) {
+    writeStorage(AUTH_USER_KEY, null);
+  }
 }
 
 export function getAuthToken() {
-  return authToken;
+  return authToken || readStorage(AUTH_TOKEN_KEY) || null;
+}
+
+export function setStoredUser(user) {
+  writeStorage(AUTH_USER_KEY, user ? JSON.stringify(user) : null);
+}
+
+export function getStoredUser() {
+  const raw = readStorage(AUTH_USER_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 export function resolveApiUrl(path) {
@@ -27,8 +68,11 @@ export function resolveApiUrl(path) {
   return `${API_BASE_URL}${normalized}`;
 }
 
-export async function apiRequest(path, { method = "GET", body, token = authToken, isFormData = false, signal } = {}) {
-  const headers = { Accept: "application/json" };
+export async function apiRequest(
+  path,
+  { method = "GET", body, token = getAuthToken(), isFormData = false, signal, headers: extraHeaders = {} } = {}
+) {
+  const headers = { ...extraHeaders, Accept: "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined && !isFormData) {
     headers["Content-Type"] = "application/json";

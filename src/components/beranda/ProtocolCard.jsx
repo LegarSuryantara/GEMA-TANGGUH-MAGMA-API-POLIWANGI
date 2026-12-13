@@ -1,14 +1,5 @@
-import { useState } from "react";
-import { useApp } from "../../context/AppContext.jsx";
-
-const STEPS = [
-  "Siapkan masker basah / N95 sebagai antisipasi hujan abu",
-  "Amankan dokumen penting & hewan ternak",
-  "Pastikan aliran listrik & gas aman sebelum meninggalkan rumah",
-  "Siaga evakuasi mandiri via jalur aman desa (Dusun Krajan)",
-];
-
-const INITIAL_CHECKED = [true, true, false, false];
+import { useApp } from "../../state/AppContext.jsx";
+import { buildEmergencyProtocol } from "../../lib/emergencyProtocol.js";
 
 const CONTACTS = [
   {
@@ -34,45 +25,64 @@ const CONTACTS = [
   },
 ];
 
-export default function ProtocolCard() {
+export default function ProtocolCard({
+  hazardKind = "gunung",
+  activeVolcano = null,
+  hazardModel = null,
+  selectedEvent = null,
+  loading = false,
+}) {
   const { raungStatus, hazardsLoading } = useApp();
-  const [checked, setChecked] = useState(INITIAL_CHECKED);
-  const subtitle = raungStatus?.levelLabel
-    ? `Checklist kesiapsiagaan sesuai status ${raungStatus.name || "Gunung Api"}: ${raungStatus.levelLabel} (MAGMA PVMBG)`
-    : hazardsLoading
-      ? "Checklist kesiapsiagaan (memuat status resmi MAGMA PVMBG...)"
-      : "Checklist kesiapsiagaan dasar (ikuti arahan resmi PVMBG & BPBD setempat)";
-
-  const toggle = (index) =>
-    setChecked((list) => list.map((value, i) => (i === index ? !value : value)));
+  const volcano = activeVolcano || raungStatus;
+  const protocol = buildEmergencyProtocol({
+    hazardKind,
+    volcano,
+    hazardModel,
+    selectedEvent,
+    loading: loading || (hazardsLoading && !volcano && !hazardModel),
+  });
 
   return (
     <section
       aria-labelledby="protokolTitle"
       className="rounded-2xl bg-white border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-3.5"
     >
-      <div className="space-y-0.5">
-        <h2 id="protokolTitle" className="text-[15px] font-bold text-[#17212f]">
-          Protokol Tindakan Darurat
-        </h2>
-        <p className="text-[12px] text-slate-600">{subtitle}</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-0.5 min-w-0">
+          <h2 id="protokolTitle" className="text-[15px] font-bold text-[#17212f]">
+            {protocol.title}
+          </h2>
+          <p className="text-[12px] text-slate-600">{protocol.subtitle}</p>
+        </div>
+        {protocol.badgeLabel && (
+          <span
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${protocol.badgeClass}`}
+          >
+            {protocol.badgeLabel}
+          </span>
+        )}
       </div>
 
-      <ul className="space-y-1">
-        {STEPS.map((step, index) => (
-          <li key={step}>
-            <label className="flex items-start gap-2.5 px-2 py-2 rounded-lg hover:bg-slate-50 cursor-pointer text-[13px] text-slate-800">
-              <input
-                type="checkbox"
-                checked={checked[index]}
-                onChange={() => toggle(index)}
-                className="mt-0.5 w-4 h-4 rounded accent-[#169b65]"
-              />
-              <span>{step}</span>
-            </label>
+      <ol className="space-y-2 list-none">
+        {protocol.steps.map((step, index) => (
+          <li
+            key={step}
+            className="flex items-start gap-2.5 px-2.5 py-2 rounded-lg bg-slate-50/80 border border-slate-100 text-[13px] text-slate-800 leading-snug"
+          >
+            <span className="mt-0.5 w-5 h-5 rounded-full bg-[#e8f8ef] border border-[#9ce2be] text-[#0f7d52] text-[11px] font-bold flex items-center justify-center shrink-0">
+              {index + 1}
+            </span>
+            <span>{step}</span>
           </li>
         ))}
-      </ul>
+      </ol>
+
+      {protocol.officialNote && (
+        <div className="rounded-xl bg-[#fffaf2] border border-[#f5d5a8] px-3 py-2 text-[12px] text-slate-700 max-h-24 overflow-y-auto">
+          <span className="font-semibold text-[#9a4d09]">Rekomendasi PVMBG: </span>
+          <span className="whitespace-pre-line">{protocol.officialNote}</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {CONTACTS.map(({ label, value, href, className }) => (

@@ -36,6 +36,7 @@ async function setupTestDb() {
 // TRUNCATE ditolak MySQL untuk tabel yang dirujuk foreign key: matikan pemeriksaan FK di satu
 // koneksi (transaksi) selama pengosongan.
 const TABLES = [
+  "sos_requests",
   "logistics",
   "vulnerable_residents",
   "field_reports",

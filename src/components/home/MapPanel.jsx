@@ -6,7 +6,15 @@ import { isVolcanoErupting } from "../map/mapLayers.js";
 import WargaMap from "../map/WargaMap.jsx";
 
 const MapPanel = forwardRef(function MapPanel(
-  { onOpenLapor, hazardKind = "gunung", selectedVolcano = null, onSelectVolcano, className = "" },
+  {
+    onOpenLapor,
+    hazardKind = "gunung",
+    selectedVolcano = null,
+    selectedEventId = null,
+    onSelectVolcano,
+    onSelectEvent,
+    className = "",
+  },
   mapRef
 ) {
   const {
@@ -57,7 +65,9 @@ const MapPanel = forwardRef(function MapPanel(
           reports={reports}
           hazardKind={hazardKind}
           selectedVolcano={selectedVolcano}
+          selectedEventId={selectedEventId}
           onSelectVolcano={onSelectVolcano}
+          onSelectEvent={onSelectEvent}
         />
 
         {/* Filter Layer — digeser horizontal di layar sempit */}
