@@ -142,7 +142,7 @@ export default function BerandaWarga() {
             selectedEvent={selectedEvent}
             loading={!USE_MOCK && hazardsLoading && !liveHazard}
           />
-          <LocationCard onFocusRoute={focusRoute} />
+          <LocationCard onFocusRoute={focusRoute} activeVolcano={activeVolcano} />
           <SosCard />
         </div>
 
