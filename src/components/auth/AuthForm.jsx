@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useApp } from "../../state/AppContext.jsx";
 import RoleOption from "./RoleOption.jsx";
 import { UserIcon, UsersIcon } from "../icons/Icons.jsx";
+import { validateAuthInput } from "../../lib/formSecurity.js";
 
 const ROLES = [
   { id: "warga", title: "Warga Umum", Icon: UsersIcon, home: "#/" },
@@ -14,7 +15,7 @@ const ROLES = [
 ];
 
 const inputClass =
-  "w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-[#f9fafb] text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all";
+  "w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-[#f9fafb] text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all disabled:opacity-60";
 
 export default function AuthForm({ mode }) {
   const isRegister = mode === "daftar";
@@ -25,32 +26,50 @@ export default function AuthForm({ mode }) {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const fillDemo = (demoRole) => {
     setRole(demoRole);
     setEmail(demoRole === "relawan" ? "relawan@demo.id" : "warga@demo.id");
     setPassword(demoRole === "relawan" ? "relawan123" : "warga123");
     setErrorMsg("");
+    setFieldErrors({});
   };
 
   const submit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
+
+    const check = validateAuthInput({
+      mode: isRegister ? "daftar" : "masuk",
+      name,
+      email,
+      password,
+      role,
+    });
+    if (!check.ok) {
+      setFieldErrors(check.errors);
+      setErrorMsg(Object.values(check.errors)[0] || "Periksa kembali data Anda.");
+      return;
+    }
+
+    setFieldErrors({});
     setErrorMsg("");
     setSubmitting(true);
     try {
-      const selected = ROLES.find((item) => item.id === role);
+      const selected = ROLES.find((item) => item.id === check.payload.role);
       if (isRegister) {
         await registerUser({
-          name: name.trim(),
-          email: email.trim(),
-          password,
-          role,
+          name: check.payload.name,
+          email: check.payload.email,
+          password: check.payload.password,
+          role: check.payload.role,
         });
       } else {
         await loginUser({
-          email: email.trim(),
-          password,
-          role,
+          email: check.payload.email,
+          password: check.payload.password,
+          role: check.payload.role,
         });
       }
       window.location.hash = selected.home;
@@ -62,7 +81,7 @@ export default function AuthForm({ mode }) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} noValidate className="space-y-4">
       <div
         className="grid grid-cols-2 gap-3"
         role="radiogroup"
@@ -125,12 +144,23 @@ export default function AuthForm({ mode }) {
             id="auth-nama"
             required
             minLength={2}
+            maxLength={120}
+            disabled={submitting}
+            aria-invalid={Boolean(fieldErrors.name)}
             autoComplete="name"
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+              setFieldErrors((prev) => ({ ...prev, name: undefined }));
+            }}
             placeholder="Contoh: Budi Santoso"
             className={inputClass}
           />
+          {fieldErrors.name && (
+            <p role="alert" className="text-xs font-medium text-rose-600">
+              {fieldErrors.name}
+            </p>
+          )}
         </div>
       )}
 
@@ -145,12 +175,23 @@ export default function AuthForm({ mode }) {
           id="auth-email"
           type="email"
           required
+          maxLength={191}
+          disabled={submitting}
+          aria-invalid={Boolean(fieldErrors.email)}
           autoComplete="email"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            setFieldErrors((prev) => ({ ...prev, email: undefined }));
+          }}
           placeholder="relawan@demo.id"
           className={inputClass}
         />
+        {fieldErrors.email && (
+          <p role="alert" className="text-xs font-medium text-rose-600">
+            {fieldErrors.email}
+          </p>
+        )}
       </div>
 
       <div className="space-y-1.5">
@@ -165,12 +206,23 @@ export default function AuthForm({ mode }) {
           type="password"
           required
           minLength={isRegister ? 8 : 1}
+          maxLength={128}
+          disabled={submitting}
+          aria-invalid={Boolean(fieldErrors.password)}
           autoComplete={isRegister ? "new-password" : "current-password"}
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setFieldErrors((prev) => ({ ...prev, password: undefined }));
+          }}
           placeholder={isRegister ? "Minimal 8 karakter" : "••••••••"}
           className={inputClass}
         />
+        {fieldErrors.password && (
+          <p role="alert" className="text-xs font-medium text-rose-600">
+            {fieldErrors.password}
+          </p>
+        )}
       </div>
 
       <button

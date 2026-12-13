@@ -23,8 +23,7 @@ const SOS_TAGS = [
   "Butuh Oksigen",
 ];
 
-const cleanText = (value) =>
-  sanitizeHtml(String(value ?? ""), { allowedTags: [], allowedAttributes: {} }).trim();
+const { cleanText, validateBody } = require("../helpers/validation.helper");
 
 const createSchema = Joi.object({
   lat: Joi.number().min(-11.5).max(6.5).required(),
@@ -49,9 +48,7 @@ const statusSchema = Joi.object({
 });
 
 function validate(schema, body) {
-  const { value, error } = schema.validate(body ?? {}, { stripUnknown: true });
-  if (error) throw new HttpError(400, error.details[0].message);
-  return value;
+  return validateBody(schema, body);
 }
 
 const send = ({ config, db }) => async (req, res) => {

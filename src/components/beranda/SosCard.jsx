@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../../state/AppContext.jsx";
 import { formatSosPeople } from "../../lib/sosUtils.js";
 import { BroadcastIcon } from "../icons/Icons.jsx";
+import { validateSosInput } from "../../lib/formSecurity.js";
 
 const QUICK_TAGS = [
   "Lansia",
@@ -47,6 +48,8 @@ export default function SosCard() {
   // Input opsional pasca-SOS terkirim.
   const [postAddress, setPostAddress] = useState(sos.address || "");
   const [postPeople, setPostPeople] = useState(sos.peopleCount || "");
+  const [postErrors, setPostErrors] = useState({});
+  const [profileErrors, setProfileErrors] = useState({});
   const [savingDetail, setSavingDetail] = useState(false);
 
   useEffect(() => {
@@ -75,10 +78,20 @@ export default function SosCard() {
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
-    saveSosProfile({
+    const check = validateSosInput({
       name: draftName,
       address: draftAddress,
       peopleCount: draftPeople,
+    });
+    if (!check.ok) {
+      setProfileErrors(check.errors);
+      return;
+    }
+    setProfileErrors({});
+    saveSosProfile({
+      name: check.payload.name,
+      address: check.payload.address,
+      peopleCount: check.payload.peopleCount,
       tags: draftTags,
     });
     setProfileOpen(false);
@@ -98,22 +111,40 @@ export default function SosCard() {
     const next = current.includes(tag)
       ? current.filter((t) => t !== tag)
       : [...current, tag];
-    await updateSosDetails({
-      tags: next,
+    const check = validateSosInput({
       address: postAddress,
       peopleCount: postPeople,
+    });
+    await updateSosDetails({
+      tags: next,
+      ...(check.ok
+        ? {
+            address: check.payload.address,
+            peopleCount: check.payload.peopleCount,
+          }
+        : {}),
     });
   };
 
   const commitPostDetail = async () => {
+    if (savingDetail) return;
     const addrChanged = postAddress.trim() !== String(sos.address || "").trim();
     const peopleChanged = postPeople.trim() !== String(sos.peopleCount || "").trim();
     if (!addrChanged && !peopleChanged) return;
+    const check = validateSosInput({
+      address: postAddress,
+      peopleCount: postPeople,
+    });
+    if (!check.ok) {
+      setPostErrors(check.errors);
+      return;
+    }
+    setPostErrors({});
     setSavingDetail(true);
     try {
       await updateSosDetails({
-        address: postAddress,
-        peopleCount: postPeople,
+        address: check.payload.address,
+        peopleCount: check.payload.peopleCount,
       });
     } finally {
       setSavingDetail(false);
@@ -122,11 +153,21 @@ export default function SosCard() {
 
   const handleSavePostDetail = async (e) => {
     e.preventDefault();
+    if (savingDetail) return;
+    const check = validateSosInput({
+      address: postAddress,
+      peopleCount: postPeople,
+    });
+    if (!check.ok) {
+      setPostErrors(check.errors);
+      return;
+    }
+    setPostErrors({});
     setSavingDetail(true);
     try {
       await updateSosDetails({
-        address: postAddress,
-        peopleCount: postPeople,
+        address: check.payload.address,
+        peopleCount: check.payload.peopleCount,
       });
     } finally {
       setSavingDetail(false);
@@ -238,7 +279,7 @@ export default function SosCard() {
             })}
           </div>
 
-          <form onSubmit={handleSavePostDetail} className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1 items-end">
+          <form onSubmit={handleSavePostDetail} noValidate className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1 items-end">
             <div className="sm:col-span-6 space-y-1">
               <label htmlFor="sos-post-patokan" className="block text-[11px] font-semibold text-slate-600">
                 Patokan / Alamat Lokasi
@@ -246,7 +287,13 @@ export default function SosCard() {
               <input
                 id="sos-post-patokan"
                 value={postAddress}
-                onChange={(e) => setPostAddress(e.target.value)}
+                maxLength={200}
+                disabled={savingDetail}
+                aria-invalid={Boolean(postErrors.address)}
+                onChange={(e) => {
+                  setPostAddress(e.target.value);
+                  setPostErrors((prev) => ({ ...prev, address: undefined }));
+                }}
                 onBlur={commitPostDetail}
                 placeholder="Mis. Dekat pos ronda / depan masjid"
                 className={inputClass}
@@ -259,7 +306,13 @@ export default function SosCard() {
               <input
                 id="sos-post-orang"
                 value={postPeople}
-                onChange={(e) => setPostPeople(e.target.value)}
+                maxLength={80}
+                disabled={savingDetail}
+                aria-invalid={Boolean(postErrors.peopleCount)}
+                onChange={(e) => {
+                  setPostPeople(e.target.value);
+                  setPostErrors((prev) => ({ ...prev, peopleCount: undefined }));
+                }}
                 onBlur={commitPostDetail}
                 placeholder="Mis. 6"
                 className={inputClass}
@@ -273,6 +326,11 @@ export default function SosCard() {
               {savingDetail ? "..." : "Simpan"}
             </button>
           </form>
+          {(postErrors.address || postErrors.peopleCount) && (
+            <p role="alert" className="text-[11px] font-medium text-rose-600">
+              {postErrors.address || postErrors.peopleCount}
+            </p>
+          )}
         </div>
       )}
 
@@ -280,6 +338,7 @@ export default function SosCard() {
       {sos.status === "idle" && profileOpen && (
         <form
           onSubmit={handleSaveProfile}
+          noValidate
           className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2.5"
         >
           <div className="flex items-center justify-between">
@@ -290,23 +349,43 @@ export default function SosCard() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input
               value={draftName}
-              onChange={(e) => setDraftName(e.target.value)}
+              maxLength={120}
+              aria-invalid={Boolean(profileErrors.name)}
+              onChange={(e) => {
+                setDraftName(e.target.value);
+                setProfileErrors((prev) => ({ ...prev, name: undefined }));
+              }}
               placeholder="Nama keluarga / pelapor (opsional)"
               className={inputClass}
             />
             <input
               value={draftPeople}
-              onChange={(e) => setDraftPeople(e.target.value)}
+              maxLength={80}
+              aria-invalid={Boolean(profileErrors.peopleCount)}
+              onChange={(e) => {
+                setDraftPeople(e.target.value);
+                setProfileErrors((prev) => ({ ...prev, peopleCount: undefined }));
+              }}
               placeholder="Jumlah orang (mis. 6)"
               className={inputClass}
             />
           </div>
           <input
             value={draftAddress}
-            onChange={(e) => setDraftAddress(e.target.value)}
+            maxLength={200}
+            aria-invalid={Boolean(profileErrors.address)}
+            onChange={(e) => {
+              setDraftAddress(e.target.value);
+              setProfileErrors((prev) => ({ ...prev, address: undefined }));
+            }}
             placeholder="Patokan / alamat rumah RT-RW (opsional)"
             className={inputClass}
           />
+          {(profileErrors.name || profileErrors.address || profileErrors.peopleCount) && (
+            <p role="alert" className="text-[11px] font-medium text-rose-600">
+              {profileErrors.name || profileErrors.address || profileErrors.peopleCount}
+            </p>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {QUICK_TAGS.map((tag) => {
               const selected = draftTags.includes(tag);

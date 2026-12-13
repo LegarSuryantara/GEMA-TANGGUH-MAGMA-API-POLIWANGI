@@ -6,8 +6,7 @@ const { listShelters, findShelterById, createShelter, updateShelter } = require(
 
 const DEFAULT_CENTER = Object.freeze({ lat: -8.1612, lng: 114.0184 });
 
-const cleanText = (value) =>
-  sanitizeHtml(String(value ?? ""), { allowedTags: [], allowedAttributes: {} }).trim();
+const { cleanText, validateBody } = require("../helpers/validation.helper");
 
 const createSchema = Joi.object({
   name: Joi.string().trim().min(2).max(120).required(),
@@ -30,9 +29,7 @@ const updateSchema = Joi.object({
 }).min(1);
 
 function validate(schema, body) {
-  const { value, error } = schema.validate(body ?? {}, { stripUnknown: true });
-  if (error) throw new HttpError(400, error.details[0].message);
-  return value;
+  return validateBody(schema, body);
 }
 
 const list = ({ db }) => async (req, res) => {

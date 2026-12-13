@@ -22,8 +22,7 @@ const PRIORITY_SCALE_ZONES = Object.freeze({
   3: "Zona KRB III (PVMBG)",
 });
 
-const cleanText = (value) =>
-  sanitizeHtml(String(value ?? ""), { allowedTags: [], allowedAttributes: {} }).trim();
+const { cleanText, validateBody } = require("../helpers/validation.helper");
 
 function parseCoordString(coordText) {
   if (!coordText) return null;
@@ -56,9 +55,7 @@ const statusSchema = Joi.object({
 });
 
 function validate(schema, body) {
-  const { value, error } = schema.validate(body ?? {}, { stripUnknown: true });
-  if (error) throw new HttpError(400, error.details[0].message);
-  return value;
+  return validateBody(schema, body);
 }
 
 async function readCachedVolcanoes(db) {

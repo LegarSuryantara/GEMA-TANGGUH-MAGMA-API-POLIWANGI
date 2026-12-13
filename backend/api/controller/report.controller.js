@@ -22,8 +22,12 @@ const ALLOWED_TYPES = [
   "Jembatan Meluap",
 ];
 
-const cleanText = (value) =>
-  sanitizeHtml(String(value ?? ""), { allowedTags: [], allowedAttributes: {} }).trim();
+const {
+  cleanText,
+  findUnsafeString,
+  sanitizeInput,
+  INDONESIAN_MESSAGES,
+} = require("../helpers/validation.helper");
 
 function parseCoordinates({ lat, lng, coord }) {
   if (lat !== undefined && lat !== "" && lng !== undefined && lng !== "") {
@@ -56,7 +60,16 @@ const batchSyncSchema = Joi.object({
 });
 
 function validateReportPayload(rawBody) {
-  const { value, error } = reportItemSchema.validate(rawBody ?? {}, { stripUnknown: true });
+  const candidate = rawBody ?? {};
+  if (findUnsafeString(candidate)) {
+    throw new HttpError(400, "Laporan mengandung format atau skema teks yang tidak aman.");
+  }
+  const cleanBody = sanitizeInput(candidate, { multilineKeys: new Set(["description"]) });
+  const { value, error } = reportItemSchema.validate(cleanBody, {
+    stripUnknown: true,
+    messages: INDONESIAN_MESSAGES,
+    errors: { wrap: { label: false } },
+  });
   if (error) throw new HttpError(400, error.details[0].message);
 
   const coords = parseCoordinates(value);

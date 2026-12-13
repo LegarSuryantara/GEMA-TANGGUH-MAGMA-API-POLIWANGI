@@ -17,13 +17,15 @@ const BCRYPT_COST = 10;
 // dengan email terdaftar (akun tidak bisa ditebak dari lamanya respons).
 const DUMMY_HASH = bcrypt.hashSync("tidak-dipakai-untuk-apa-pun", BCRYPT_COST);
 
+const { validateBody, SAFE_PHONE_REGEX } = require("../helpers/validation.helper");
+
 const registerSchema = Joi.object({
   name: Joi.string().trim().min(2).max(120).required(),
   email: Joi.string().trim().email().max(191).required(),
   password: Joi.string().min(8).max(128).required(),
   role: Joi.string().valid("warga", "relawan").default("warga"),
-  phone: Joi.string().trim().max(30).allow("", null),
-  region: Joi.string().trim().max(120).allow("", null),
+  phone: Joi.string().trim().pattern(SAFE_PHONE_REGEX).max(30).allow("", null).label("Nomor telepon"),
+  region: Joi.string().trim().min(2).max(120).allow("", null).label("Wilayah"),
 });
 
 const loginSchema = Joi.object({
@@ -66,7 +68,7 @@ function signSession(config, row) {
 }
 
 const register = ({ config, db }) => async (req, res) => {
-  const data = validate(registerSchema, req.body);
+  const data = validateBody(registerSchema, req.body);
 
   let row;
   try {

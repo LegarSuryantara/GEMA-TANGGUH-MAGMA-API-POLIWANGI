@@ -1,33 +1,44 @@
 import { useState } from "react";
 import { useApp } from "../../state/AppContext.jsx";
+import { SHELTER_STATUSES, validateShelterInput } from "../../lib/formSecurity.js";
 
 const EMPTY = { name: "", capacity: "", status: "Siaga" };
-const STATUS = ["Siaga", "Aktif", "Penuh"];
 
 const inputClass =
-  "w-full h-10 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all";
+  "w-full h-10 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all disabled:bg-slate-50 disabled:text-slate-400";
 
 export default function ShelterForm({ onSave }) {
   const { showToast } = useApp();
   const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
 
-  const set = (field) => (event) =>
+  const set = (field) => (event) => {
     setForm((current) => ({ ...current, [field]: event.target.value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+  };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
-    const name = form.name.trim();
-    if (!name) {
-      showToast("Masukkan Nama Posko terlebih dahulu");
+    if (saving) return;
+
+    const check = validateShelterInput(form);
+    if (!check.ok) {
+      setErrors(check.errors);
+      showToast(Object.values(check.errors)[0] || "Periksa data posko evakuasi");
       return;
     }
 
-    onSave({
-      name,
-      capacity: parseInt(form.capacity, 10) || 100,
-      status: form.status,
-    });
-    setForm(EMPTY);
+    setErrors({});
+    setSaving(true);
+    try {
+      const saved = await onSave(check.payload);
+      if (saved !== false) {
+        setForm(EMPTY);
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -36,7 +47,7 @@ export default function ShelterForm({ onSave }) {
         Kelola Aset Evakuasi
       </h2>
 
-      <form onSubmit={submit} className="space-y-3.5">
+      <form onSubmit={submit} noValidate className="space-y-3.5">
         <div className="space-y-1.5">
           <label
             htmlFor="aset-nama"
@@ -48,9 +59,17 @@ export default function ShelterForm({ onSave }) {
             id="aset-nama"
             value={form.name}
             onChange={set("name")}
+            maxLength={120}
+            disabled={saving}
+            aria-invalid={Boolean(errors.name)}
             placeholder="Contoh: Masjid Al-Huda Dusun Krajan"
             className={inputClass}
           />
+          {errors.name && (
+            <p role="alert" className="text-[11px] font-medium text-rose-600">
+              {errors.name}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -65,11 +84,20 @@ export default function ShelterForm({ onSave }) {
               id="aset-kapasitas"
               type="number"
               min="1"
+              max="100000"
+              step="1"
               value={form.capacity}
               onChange={set("capacity")}
+              disabled={saving}
+              aria-invalid={Boolean(errors.capacity)}
               placeholder="100"
-              className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all"
+              className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all disabled:bg-slate-50 disabled:text-slate-400"
             />
+            {errors.capacity && (
+              <p role="alert" className="text-[11px] font-medium text-rose-600">
+                {errors.capacity}
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <label
@@ -82,22 +110,30 @@ export default function ShelterForm({ onSave }) {
               id="aset-status"
               value={form.status}
               onChange={set("status")}
-              className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all"
+              disabled={saving}
+              aria-invalid={Boolean(errors.status)}
+              className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all disabled:bg-slate-50 disabled:text-slate-400"
             >
-              {STATUS.map((status) => (
+              {SHELTER_STATUSES.map((status) => (
                 <option key={status} value={status}>
                   {status}
                 </option>
               ))}
             </select>
+            {errors.status && (
+              <p role="alert" className="text-[11px] font-medium text-rose-600">
+                {errors.status}
+              </p>
+            )}
           </div>
         </div>
 
         <button
           type="submit"
-          className="w-full py-2.5 rounded-lg bg-[#169b65] hover:bg-[#118355] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+          disabled={saving}
+          className="w-full py-2.5 rounded-lg bg-[#169b65] hover:bg-[#118355] disabled:bg-emerald-300 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
         >
-          Simpan Titik Kumpul
+          {saving ? "Menyimpan..." : "Simpan Titik Kumpul"}
         </button>
       </form>
     </section>

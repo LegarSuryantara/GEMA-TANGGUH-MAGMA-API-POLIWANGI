@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useApp } from "../../state/AppContext.jsx";
 import Modal from "../layout/Modal.jsx";
 import { WarningIcon } from "../icons/Icons.jsx";
+import { validateLogisticsInput } from "../../lib/formSecurity.js";
 
 const inputClass =
   "w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-[#f9fafb] text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all";
@@ -39,25 +40,18 @@ export default function LogistikModal({ initialItem = null, onClose }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    const nextErrors = {};
-    const trimmedName = name.trim();
-    const trimmedUnit = unit.trim();
+    if (submitting) return;
 
-    if (trimmedName.length < 2) {
-      nextErrors.name = "Nama logistik minimal 2 karakter.";
-    }
-    if (!Number.isInteger(availNum) || availNum < 0) {
-      nextErrors.available = "Stok tersedia harus bilangan bulat >= 0.";
-    }
-    if (!Number.isInteger(targetNum) || targetNum < 1) {
-      nextErrors.target = "Target kebutuhan minimal 1.";
-    }
-    if (!trimmedUnit) {
-      nextErrors.unit = "Satuan wajib diisi (mis. pcs, L, unit).";
-    }
+    const check = validateLogisticsInput({
+      name,
+      available,
+      target,
+      unit,
+      tone,
+    });
 
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
+    if (!check.ok) {
+      setErrors(check.errors);
       return;
     }
 
@@ -66,11 +60,11 @@ export default function LogistikModal({ initialItem = null, onClose }) {
     try {
       const ok = await saveLogisticsItem({
         id: initialItem?.id,
-        name: trimmedName,
-        available: availNum,
-        target: targetNum,
-        unit: trimmedUnit,
-        tone,
+        name: check.payload.name,
+        available: check.payload.available,
+        target: check.payload.target,
+        unit: check.payload.unit,
+        tone: check.payload.tone,
         isFleet,
       });
       if (ok) onClose();
@@ -93,6 +87,9 @@ export default function LogistikModal({ initialItem = null, onClose }) {
           <input
             id="logistik-name"
             value={name}
+            maxLength={120}
+            disabled={submitting}
+            aria-invalid={Boolean(errors.name)}
             onChange={(e) => {
               setName(e.target.value);
               setErrors((err) => ({ ...err, name: undefined }));
@@ -116,6 +113,10 @@ export default function LogistikModal({ initialItem = null, onClose }) {
               id="logistik-avail"
               type="number"
               min="0"
+              max="10000000"
+              step="1"
+              disabled={submitting}
+              aria-invalid={Boolean(errors.available)}
               value={available}
               onChange={(e) => {
                 setAvailable(e.target.value);
@@ -138,6 +139,10 @@ export default function LogistikModal({ initialItem = null, onClose }) {
               id="logistik-target"
               type="number"
               min="1"
+              max="10000000"
+              step="1"
+              disabled={submitting}
+              aria-invalid={Boolean(errors.target)}
               value={target}
               onChange={(e) => {
                 setTarget(e.target.value);
@@ -159,6 +164,9 @@ export default function LogistikModal({ initialItem = null, onClose }) {
             <input
               id="logistik-unit"
               value={unit}
+              maxLength={30}
+              disabled={submitting}
+              aria-invalid={Boolean(errors.unit)}
               onChange={(e) => {
                 setUnit(e.target.value);
                 setErrors((err) => ({ ...err, unit: undefined }));

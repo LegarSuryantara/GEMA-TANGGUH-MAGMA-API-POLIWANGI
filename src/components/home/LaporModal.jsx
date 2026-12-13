@@ -10,6 +10,11 @@ import {
   SlopeIcon,
   WifiOffIcon,
 } from "../icons/Icons.jsx";
+import {
+  ALLOWED_PHOTO_TYPES,
+  MAX_PHOTO_BYTES,
+  validateReportInput,
+} from "../../lib/formSecurity.js";
 
 const HAMBATAN = [
   { label: "Jalan Longsor / Putus", Icon: SlopeIcon },
@@ -37,9 +42,11 @@ export default function LaporModal({ onClose }) {
     "Unggah Foto Lapangan JPEG/PNG (Maks. 2 MB)"
   );
   const [fileError, setFileError] = useState("");
+  const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   const refreshGps = () => {
+    setErrors((prev) => ({ ...prev, coord: undefined }));
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -66,13 +73,13 @@ export default function LaporModal({ onClose }) {
       setPhotoLabel("Unggah Foto Lapangan JPEG/PNG (Maks. 2 MB)");
       return;
     }
-    if (!ALLOWED_MIME.includes(file.type)) {
+    if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
       setPhotoFile(null);
       setFileError("Format foto harus JPEG (.jpg) atau PNG (.png).");
       event.target.value = "";
       return;
     }
-    if (file.size > MAX_BYTES) {
+    if (file.size > MAX_PHOTO_BYTES) {
       setPhotoFile(null);
       setFileError("Ukuran berkas foto melebihi batas maksimal 2 MB.");
       event.target.value = "";
@@ -84,14 +91,29 @@ export default function LaporModal({ onClose }) {
 
   const submit = async (event) => {
     event.preventDefault();
-    if (fileError) return;
+    if (submitting || fileError) return;
+
+    const check = validateReportInput({
+      type: selected,
+      location: locationName,
+      coord: gps,
+      photoFile,
+      allowedTypes: HAMBATAN.map((item) => item.label),
+    });
+    if (!check.ok) {
+      setErrors(check.errors);
+      showToast(Object.values(check.errors)[0] || "Periksa data laporan Anda");
+      return;
+    }
+
+    setErrors({});
     setSubmitting(true);
     try {
       const ok = await addReport({
-        type: selected,
-        coord: gps,
-        location: locationName.trim() || "Dusun Krajan",
-        photoFile,
+        type: check.payload.type,
+        coord: check.payload.coord,
+        location: check.payload.location,
+        photoFile: check.payload.photoFile,
       });
       if (ok) {
         setPhotoFile(null);
@@ -109,7 +131,7 @@ export default function LaporModal({ onClose }) {
       width="max-w-[465px]"
       onClose={onClose}
     >
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} noValidate className="space-y-4">
         <div className="space-y-2.5">
           <span className="block text-sm font-semibold text-slate-800">
             Pilih Jenis Hambatan
@@ -146,19 +168,30 @@ export default function LaporModal({ onClose }) {
           <input
             id="lapor-lokasi"
             required
-            minLength={2}
-            maxLength={160}
+            minLength={3}
+            maxLength={120}
+            disabled={submitting}
+            aria-invalid={Boolean(errors.location)}
             value={locationName}
-            onChange={(e) => setLocationName(e.target.value)}
+            onChange={(e) => {
+              setLocationName(e.target.value);
+              setErrors((prev) => ({ ...prev, location: undefined }));
+            }}
             placeholder="Contoh: Dusun Krajan RT 03 / RW 01"
-            className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:border-[#16a36c]"
+            className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:border-[#16a36c] disabled:bg-slate-50"
           />
+          {errors.location && (
+            <p role="alert" className="text-xs font-medium text-rose-600">
+              {errors.location}
+            </p>
+          )}
         </div>
 
         <button
           type="button"
+          disabled={submitting}
           onClick={refreshGps}
-          className="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#f4f6f8] hover:bg-[#e9edf2] text-sm text-slate-700 transition-colors cursor-pointer text-left"
+          className="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#f4f6f8] hover:bg-[#e9edf2] text-sm text-slate-700 transition-colors cursor-pointer text-left disabled:opacity-60"
         >
           <span className="flex items-center gap-2.5 min-w-0">
             <MapPinIcon size={16} className="text-slate-600 shrink-0" />
@@ -170,6 +203,11 @@ export default function LaporModal({ onClose }) {
             {gps}
           </span>
         </button>
+        {errors.coord && (
+          <p role="alert" className="text-xs font-medium text-rose-600">
+            {errors.coord}
+          </p>
+        )}
 
         <label className="flex items-center gap-2.5 w-full px-4 py-3.5 rounded-xl border-2 border-dashed border-slate-300 hover:border-slate-400 bg-white text-sm text-slate-700 cursor-pointer transition-colors">
           <CameraIcon size={16} className="text-slate-500 shrink-0" />
@@ -177,6 +215,7 @@ export default function LaporModal({ onClose }) {
           <input
             type="file"
             accept="image/jpeg,image/png"
+            disabled={submitting}
             className="hidden"
             onChange={handleFile}
           />

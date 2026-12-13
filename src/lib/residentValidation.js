@@ -1,4 +1,7 @@
 // Validasi & kalkulasi skala prioritas kelompok rentan (sinkron dengan backend priority.helper.js).
+import { parseCoordinateInput, validateSafeText } from "./formSecurity.js";
+
+export { parseCoordinateInput };
 
 export const VULNERABILITY_OPTIONS = [
   { value: "Lansia", label: "Lansia (+20)", weight: 20 },
@@ -41,23 +44,6 @@ const VALID_AIDS = new Set(AID_OPTIONS.map((o) => o.value));
 const CATEGORY_WEIGHT_MAP = Object.fromEntries(VULNERABILITY_OPTIONS.map((o) => [o.value, o.weight]));
 const AID_WEIGHT_MAP = Object.fromEntries(AID_OPTIONS.map((o) => [o.value, o.weight]));
 
-export function parseCoordinateInput(coordText) {
-  const trimmed = String(coordText ?? "").trim();
-  if (!trimmed) return { empty: true, lat: null, lng: null, valid: true };
-  const match = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(trimmed);
-  if (!match) return { empty: false, lat: null, lng: null, valid: false };
-  const lat = Number(match[1]);
-  const lng = Number(match[2]);
-  const valid =
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    lat >= -11.5 &&
-    lat <= 6.5 &&
-    lng >= 94.5 &&
-    lng <= 141.5;
-  return { empty: false, lat, lng, valid };
-}
-
 export function estimateResidentScaleScore({
   vulnerabilityCategories = [],
   aidNeeds = [],
@@ -84,20 +70,21 @@ export function validateResidentForm({
   shelterId = null,
 } = {}) {
   const errors = {};
-  const trimmedName = String(name ?? "").trim();
-  const trimmedAddress = String(address ?? "").trim();
+  const nameCheck = validateSafeText(name, {
+    label: "Nama kepala keluarga",
+    required: true,
+    min: 2,
+    max: 120,
+  });
+  if (!nameCheck.ok) errors.name = nameCheck.error;
 
-  if (trimmedName.length < 2) {
-    errors.name = "Nama kepala keluarga minimal 2 karakter.";
-  } else if (trimmedName.length > 120) {
-    errors.name = "Nama kepala keluarga maksimal 120 karakter.";
-  }
-
-  if (trimmedAddress.length < 3) {
-    errors.address = "Alamat / RT-RW minimal 3 karakter.";
-  } else if (trimmedAddress.length > 200) {
-    errors.address = "Alamat maksimal 200 karakter.";
-  }
+  const addressCheck = validateSafeText(address, {
+    label: "Alamat / RT-RW",
+    required: true,
+    min: 3,
+    max: 200,
+  });
+  if (!addressCheck.ok) errors.address = addressCheck.error;
 
   const validCats = vulnerabilityCategories.filter((c) => VALID_CATEGORIES.has(c));
   if (validCats.length === 0) {
@@ -129,8 +116,8 @@ export function validateResidentForm({
     ok: true,
     errors: {},
     payload: {
-      name: trimmedName,
-      address: trimmedAddress,
+      name: nameCheck.value,
+      address: addressCheck.value,
       vulnerabilityCategories: validCats,
       aidNeeds: validAids,
       priorityScale: scaleObj.scale,

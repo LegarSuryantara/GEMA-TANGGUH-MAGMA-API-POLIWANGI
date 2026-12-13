@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { navigate } from "../lib/router.js";
 import { CheckIcon, UsersIcon } from "../components/common/Icons.jsx";
+import { validateAuthInput } from "../lib/formSecurity.js";
 
 const INPUT =
-  "w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-[#f9fafb] text-sm text-slate-800 focus:bg-white focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all";
+  "w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-[#f9fafb] text-sm text-slate-800 focus:bg-white focus:outline-none focus:border-[#16a36c] focus:ring-2 focus:ring-[#16a36c]/15 transition-all disabled:opacity-60";
 
 const ROLES = [
   { id: "warga", label: "Warga Umum" },
@@ -18,24 +19,47 @@ export default function Login() {
   const [nama, setNama] = useState("");
   const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
+  const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+
+    const check = validateAuthInput({
+      mode,
+      name: nama,
+      email,
+      password: pass,
+      role,
+    });
+    if (!check.ok) {
+      setErrors(check.errors);
+      showToast(Object.values(check.errors)[0] || "Periksa data akun Anda");
+      return;
+    }
+
+    setErrors({});
     setLoading(true);
     try {
       const signedIn =
         mode === "masuk"
-          ? await loginUser({ email: email.trim(), password: pass, role })
+          ? await loginUser({
+              email: check.payload.email,
+              password: check.payload.password,
+              role: check.payload.role,
+            })
           : await registerUser({
-              name: nama.trim(),
-              email: email.trim(),
-              password: pass,
-              role,
+              name: check.payload.name,
+              email: check.payload.email,
+              password: check.payload.password,
+              role: check.payload.role,
             });
       navigate(signedIn?.role === "relawan" ? "/relawan" : "/");
     } catch (err) {
-      showToast(err.message || "Autentikasi gagal");
+      const message = err.message || "Autentikasi gagal";
+      setErrors({ form: message });
+      showToast(message);
     } finally {
       setLoading(false);
     }
@@ -53,7 +77,10 @@ export default function Login() {
                 type="button"
                 role="tab"
                 aria-selected={on}
-                onClick={() => setMode(id)}
+                onClick={() => {
+                  setMode(id);
+                  setErrors({});
+                }}
                 className={`relative py-2.5 text-sm rounded-lg transition-all cursor-pointer ${
                   on ? "font-semibold bg-white text-[#17212f] shadow-sm" : "font-medium text-slate-500 hover:text-slate-800"
                 }`}
@@ -93,27 +120,50 @@ export default function Login() {
           })}
         </div>
 
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} noValidate className="space-y-4">
+          {errors.form && (
+            <div role="alert" className="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+              {errors.form}
+            </div>
+          )}
           {mode === "daftar" && (
             <div className="space-y-1.5">
               <label htmlFor="authNama" className="block text-sm font-medium text-slate-700">Nama Lengkap</label>
-              <input id="authNama" type="text" value={nama} onChange={(e) => setNama(e.target.value)}
+              <input id="authNama" type="text" value={nama}
+                onChange={(e) => {
+                  setNama(e.target.value);
+                  setErrors((prev) => ({ ...prev, name: undefined, form: undefined }));
+                }}
+                maxLength={120} disabled={loading} aria-invalid={Boolean(errors.name)}
                 placeholder="Contoh: Budi Santoso" autoComplete="name" className={INPUT} />
+              {errors.name && <p role="alert" className="text-xs font-medium text-rose-600">{errors.name}</p>}
             </div>
           )}
           <div className="space-y-1.5">
             <label htmlFor="authEmail" className="block text-sm font-medium text-slate-700">Email</label>
-            <input id="authEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+            <input id="authEmail" type="email" value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setErrors((prev) => ({ ...prev, email: undefined, form: undefined }));
+              }}
+              maxLength={191} disabled={loading} aria-invalid={Boolean(errors.email)}
               placeholder="relawan@sumberarum.desa.id" autoComplete="email" className={INPUT} />
+            {errors.email && <p role="alert" className="text-xs font-medium text-rose-600">{errors.email}</p>}
           </div>
           <div className="space-y-1.5">
             <label htmlFor="authPass" className="block text-sm font-medium text-slate-700">Kata Sandi</label>
-            <input id="authPass" type="password" value={pass} onChange={(e) => setPass(e.target.value)}
+            <input id="authPass" type="password" value={pass}
+              onChange={(e) => {
+                setPass(e.target.value);
+                setErrors((prev) => ({ ...prev, password: undefined, form: undefined }));
+              }}
+              maxLength={128} disabled={loading} aria-invalid={Boolean(errors.password)}
               autoComplete={mode === "masuk" ? "current-password" : "new-password"}
               className={`${INPUT} tracking-widest`} />
+            {errors.password && <p role="alert" className="text-xs font-medium text-rose-600">{errors.password}</p>}
           </div>
-          <button type="submit" className="w-full py-3 rounded-xl bg-[#169b65] hover:bg-[#118355] text-white text-sm sm:text-[15px] font-semibold shadow-sm transition-colors cursor-pointer">
-            {mode === "masuk" ? "Masuk ke Sistem" : "Daftar Akun Baru"}
+          <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-[#169b65] hover:bg-[#118355] disabled:opacity-60 text-white text-sm sm:text-[15px] font-semibold shadow-sm transition-colors cursor-pointer disabled:cursor-not-allowed">
+            {loading ? "Memproses..." : mode === "masuk" ? "Masuk ke Sistem" : "Daftar Akun Baru"}
           </button>
           <p className="text-center text-xs text-slate-500">Autentikasi JWT Terenkripsi</p>
         </form>

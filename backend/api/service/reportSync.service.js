@@ -72,12 +72,19 @@ async function syncFieldReports(db, { body, reporterId, now = () => new Date() }
   const summary = { total: rawItems.length, created: 0, duplicate: 0, failed: 0 };
 
   for (let index = 0; index < rawItems.length; index += 1) {
-    const normalized = normalizeRawItem(rawItems[index]);
-    const { value, error } = itemSchema.validate(normalized, {
-      stripUnknown: true,
-      messages: MESSAGES,
-      errors: { wrap: { label: false } },
-    });
+    const { findUnsafeString, sanitizeInput } = require("../helpers/validation.helper");
+    const rawNormalized = normalizeRawItem(rawItems[index]);
+    const unsafeText = rawNormalized !== null && rawNormalized !== undefined && findUnsafeString(rawNormalized);
+    const normalized = unsafeText
+      ? rawNormalized
+      : sanitizeInput(rawNormalized, { multilineKeys: new Set(["description"]) });
+    const { value, error } = unsafeText
+      ? { value: null, error: { details: [{ message: "Laporan mengandung format atau skema teks tidak aman." }] } }
+      : itemSchema.validate(normalized, {
+          stripUnknown: true,
+          messages: MESSAGES,
+          errors: { wrap: { label: false } },
+        });
 
     const fallbackClientEventId =
       normalized && typeof normalized === "object" && typeof normalized.clientEventId === "string"

@@ -983,7 +983,7 @@ export function AppProvider({ children }) {
         },
       ]);
       showToast(`Posko "${name}" (${status || "Siaga"}) berhasil disimpan`);
-      return;
+      return true;
     }
 
     try {
@@ -994,8 +994,10 @@ export function AppProvider({ children }) {
       if (data?.shelter) setShelters((list) => [...list, data.shelter]);
       await fetchRelawanData();
       showToast(data.message || `Posko "${name}" berhasil disimpan`);
+      return true;
     } catch (err) {
       showToast(err.message || "Gagal menyimpan posko evakuasi");
+      return false;
     }
   };
 
